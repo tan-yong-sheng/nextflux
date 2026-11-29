@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   collectNewArticleNotice,
   notificationRunEnabled,
+  refreshNoticeStatuses,
 } from "../src/domain/notifications/newArticleNotice.js";
 
 const article = (id, overrides = {}) => ({
@@ -91,4 +92,52 @@ test("announces only after opted-in incremental sync with permission", () => {
     notificationRunEnabled({ ...base, historyComplete: false }),
     false,
   );
+});
+test("refreshes queued articles against the current status", async () => {
+  const queued = [
+    { id: 1, feedId: 1, status: "unread", title: "Article 1" },
+    { id: 2, feedId: 1, status: "unread", title: "Article 2" },
+  ];
+  const statuses = { 1: "unread", 2: "read" };
+  const refreshed = await refreshNoticeStatuses(queued, async (id) =>
+    statuses[String(id)] ?? null,
+  );
+  assert.equal(refreshed.length, 2);
+  assert.equal(refreshed[0].status, "unread");
+  assert.equal(refreshed[1].status, "read");
+});
+
+test("drops a queued article that no longer exists", async () => {
+  const queued = [
+    { id: 1, feedId: 1, status: "unread", title: "Article 1" },
+    { id: 2, feedId: 1, status: "unread", title: "Article 2" },
+  ];
+  const refreshed = await refreshNoticeStatuses(
+    queued,
+    async (id) => (String(id) === "1" ? "unread" : null),
+  );
+  assert.deepEqual(refreshed.map((item) => item.id), [1]);
+});
+
+test("keeps the snapshot when the status read fails", async () => {
+  const queued = [{ id: 1, feedId: 1, status: "unread", title: "Article 1" }];
+  const refreshed = await refreshNoticeStatuses(queued, async () => {
+    throw new Error("storage unavailable");
+  });
+  assert.deepEqual(refreshed, queued);
+});
+
+test("a retried notice does not announce an article the user read", async () => {
+  const queued = [
+    { id: 1, feedId: 1, status: "unread", title: "Article 1" },
+    { id: 2, feedId: 1, status: "unread", title: "Article 2" },
+  ];
+  const statuses = { 1: "read", 2: "unread" };
+  const refreshed = await refreshNoticeStatuses(queued, async (id) =>
+    statuses[String(id)] ?? null,
+  );
+  const notice = collectNewArticleNotice(refreshed, [
+    { id: 1, hide_globally: false },
+  ]);
+  assert.deepEqual(notice, { count: 1, titles: ["Article 2"] });
 });

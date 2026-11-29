@@ -53,3 +53,27 @@ export function collectNewArticleNotice(
       .map((article) => article.title),
   };
 }
+
+/**
+ * Re-read the status of queued notice articles before they are announced.
+ *
+ * A retry reuses articles queued by an earlier run, and the queued status is
+ * only a snapshot: the user may have read the article since. `getStatus`
+ * resolves the current status for an id, or null when the article is gone. A
+ * failed read keeps the snapshot so a transient storage error cannot silently
+ * drop the notice.
+ */
+export async function refreshNoticeStatuses(articles, getStatus) {
+  const refreshed = [];
+  for (const article of articles ?? []) {
+    let status;
+    try {
+      status = await getStatus(article.id);
+    } catch {
+      status = article.status;
+    }
+    if (status === null || status === undefined) continue;
+    refreshed.push({ ...article, status });
+  }
+  return refreshed;
+}
