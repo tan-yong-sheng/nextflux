@@ -5,9 +5,10 @@ submission that does not meet the bar.
 
 ## Current state: no external submitters
 
-Every PR in this repository's history (12 merged, 1 closed) was authored by
-`tan-yong-sheng` - the owner's own account, acting as an automated agent. There are no
-external contributors, and issues are disabled on this repository.
+Every PR in this repository's history as of 2026-11-29 (11 merged, 1 closed, 2 open) was
+authored by `tan-yong-sheng` - the owner's own account, in a workflow the owner describes as
+fully automated. There are no external contributors, and issues are disabled on this
+repository.
 
 There is therefore **no one to blacklist today**. A blacklist with entries in it would be
 fiction, and a fiction in a policy file is worse than no policy: the next agent reads it as
