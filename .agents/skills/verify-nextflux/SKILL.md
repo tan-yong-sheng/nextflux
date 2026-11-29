@@ -42,7 +42,8 @@ When credentials are available:
 npm run dev -- --port 5173 --strictPort
 ```
 
-Then drive the app with Playwright. System `python3` has no `playwright` module; use `uv`:
+Then drive the app with Playwright. System `python3` has no `playwright` module; use `uv` (check with `command -v uv`, install
+from https://docs.astral.sh/uv/ if missing):
 
 ```bash
 uv run --with playwright python3 your_script.py
@@ -50,7 +51,9 @@ uv run --with playwright python3 your_script.py
 
 Use the Chromium binary at `${CHROME_PATH:-$HOME/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome}`.
 The machine's `google-chrome` shim is broken, so pass `executable_path` explicitly rather than
-letting Playwright pick a default; set `CHROME_PATH` when the cached build differs. Launch with
+letting Playwright pick a default. If the cached build is missing, fetch one with
+`uv run --with playwright python3 -c "from playwright.sync_api import sync_playwright; sync_playwright().start().chromium.launch()"`
+or set `CHROME_PATH` to any usable Chromium. Launch with
 `--no-sandbox` and a 1440x900 viewport.
 
 Force the `en-US` locale before driving: the UI text is localized (`react-i18next` with
@@ -81,11 +84,14 @@ Settings tabs are defined in `src/components/Settings/Settings.jsx` - `general`,
 `readability`, `ai`, `backup` (labelled "Data", `settings.backup.title`), `shortcuts`, `about`.
 Open Settings, select the tab, screenshot the panel, and state what you saw.
 
-- **Data tab** (`src/components/Settings/Backup.jsx`): subscription backup and settings backup.
-  At `main` there is no GitHub backup card - that lives on the `feat/github-backup` branch. Do
-  not report its absence as a failure when verifying a branch that does not carry it.
+- **Data tab** (`src/components/Settings/Backup.jsx`): subscription backup, settings backup,
+  and GitHub backup (`src/components/Settings/GitHubBackup.jsx`, merged in PR #7 and hardened
+  in PR #14). For a change to any of these, run the affected operation with disposable data
+  (export, then restore or inspect the produced file) and report its result, not only the
+  rendered panel. The GitHub card needs a real token and repository, so record it as
+  "not checked" when those are unavailable rather than reporting a failure.
 - **Service worker / push**: confirm `dist/sw.js` exists after build. If the diff adds push or
-  notification code, check that nothing awaits `navigator.serviceWorker.ready` unconditionally  - 
+  notification code, check that nothing awaits `navigator.serviceWorker.ready` unconditionally -
   it never settles when no worker is registered, so the call must check `getRegistration()`
   first and return early.
 - **Backend `functions/`**: only exists on the web-push branches, not at `main`. When verifying
