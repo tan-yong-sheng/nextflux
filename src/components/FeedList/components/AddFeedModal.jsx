@@ -1,4 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   Select,
@@ -17,7 +16,6 @@ import {
   FieldDescription,
   FieldError,
 } from "@/components/ui/field";
-import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -32,6 +30,7 @@ import { useTranslation } from "react-i18next";
 import { Search, Rss, Loader2, ChevronDown } from "lucide-react";
 import GlassYellow from "@/assets/glass-yellow.svg";
 import { reportError } from "@/lib/errors.js";
+import FeedAdvancedOptionsFields from "@/components/FeedAdvancedOptionsFields.jsx";
 import {
   SiYoutube,
   SiReddit,
@@ -452,111 +451,16 @@ export default function AddFeedModal() {
                 />
                 <CollapsibleContent className="overflow-visible">
                   <div className="flex flex-col gap-4 pt-2">
-                    <Field>
-                      <FieldLabel htmlFor="scraper_rules">
-                        {
-                          <a
-                            className="inline-flex items-center gap-1 no-underline hover:underline"
-                            href="https://miniflux.app/docs/rules.html#scraper-rules"
-                            target="_blank"
-                          >
-                            {t("feed.feedScraperRules")}
-                            <ArrowUpRight className="size-3.5" />
-                          </a>
-                        }
-                      </FieldLabel>
-                      <Input
-                        placeholder={t("feed.feedScraperRulesPlaceholder")}
-                        value={formData.scraper_rules}
-                        onChange={(event) =>
-                          setFormData({
-                            ...formData,
-                            scraper_rules: event.target.value,
-                          })
-                        }
-                        name="scraper_rules"
-                        id="scraper_rules"
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="keeplist_rules">
-                        {
-                          <a
-                            className="inline-flex items-center gap-1 no-underline hover:underline"
-                            href="https://miniflux.app/docs/rules.html#feed-filtering-rules"
-                            target="_blank"
-                          >
-                            {t("feed.feedKeeplistRules")}
-                            <ArrowUpRight className="size-3.5" />
-                          </a>
-                        }
-                      </FieldLabel>
-                      <Input
-                        placeholder={t("feed.feedKeeplistRulesPlaceholder")}
-                        value={formData.keeplist_rules}
-                        onChange={(event) =>
-                          setFormData({
-                            ...formData,
-                            keeplist_rules: event.target.value,
-                          })
-                        }
-                        name="keeplist_rules"
-                        id="keeplist_rules"
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="blocklist_rules">
-                        {
-                          <a
-                            className="inline-flex items-center gap-1 no-underline hover:underline"
-                            href="https://miniflux.app/docs/rules.html#feed-filtering-rules"
-                            target="_blank"
-                          >
-                            {t("feed.feedBlocklistRules")}
-                            <ArrowUpRight className="size-3.5" />
-                          </a>
-                        }
-                      </FieldLabel>
-                      <Input
-                        placeholder={t("feed.feedBlocklistRulesPlaceholder")}
-                        value={formData.blocklist_rules}
-                        onChange={(event) =>
-                          setFormData({
-                            ...formData,
-                            blocklist_rules: event.target.value,
-                          })
-                        }
-                        name="blocklist_rules"
-                        id="blocklist_rules"
-                      />
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="rewrite_rules">
-                        {
-                          <a
-                            className="inline-flex items-center gap-1 no-underline hover:underline"
-                            href="https://miniflux.app/docs/rules.html#rewrite-rules"
-                            target="_blank"
-                          >
-                            {t("feed.feedRewriteRules")}
-                            <ArrowUpRight className="size-3.5" />
-                          </a>
-                        }
-                      </FieldLabel>
-                      <Textarea
-                        placeholder={t("feed.feedRewriteRulesPlaceholder")}
-                        value={formData.rewrite_rules}
-                        onChange={(event) =>
-                          setFormData({
-                            ...formData,
-                            rewrite_rules: event.target.value,
-                          })
-                        }
-                        name="rewrite_rules"
-                        id="rewrite_rules"
-                      />
-                    </Field>
-                    <Field orientation="horizontal">
+<FeedAdvancedOptionsFields
+                      values={formData}
+                      onChange={(field, value) =>
+                        setFormData({
+                          ...formData,
+                          [field]: value,
+                        })
+                      }
+                    />
+                                        <Field orientation="horizontal">
                       <Checkbox
                         value="crawler"
                         checked={formData.crawler}
