@@ -89,9 +89,14 @@ export default function General() {
     }[result];
     if (result === "sent") {
       toast.success(t(`settings.general.${message}`));
-    } else {
-      toast.error(t(`settings.general.${message ?? "testNotificationFailed"}`));
+      return;
     }
+    // Not failures of this device: say what is missing without an error toast.
+    if (result === "unavailable" || result === "unsubscribed" || result === "unregistered") {
+      toast.warning(t(`settings.general.${message}`));
+      return;
+    }
+    toast.error(t(`settings.general.${message ?? "testNotificationFailed"}`));
   };
   return (
     <>
