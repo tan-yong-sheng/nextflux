@@ -77,9 +77,61 @@ These are real bugs that reached review. Treat each as a pattern to look for.
    files (`en-US`, `zh-CN`, `fr-FR`, `tr-TR`) under `src/i18n/locales/`. A missing key renders
    the raw key string to the user.
 
+## Process failures seen in this repo
+
+These are not code defects. They are the reason the merge gate exists, and they are the
+failures a reviewer is most likely to wave through because the diff itself looks fine.
+
+1. **The largest diff in the repo's history merged with its review findings open.** PR #7
+   (`feat: back up Miniflux subscriptions to a GitHub repository`) was +2414/-0 across 21
+   files - over the 1000-line and 20-file size gate - and carried 64 review comments. 18 of
+   its review threads are still unresolved and non-outdated today. The fixes landed afterwards
+   in PR #14
+   (+347/-31), but the GitHub threads were never marked resolved. A check on 2026-11-29 found
+   14 of the 18 already fixed by #14; the other 4 are still live (two `docs/github-backup.md`
+   mismatches and missing `_one`/`_other` plural forms in the `en-US`/`fr-FR` locales).
+   Consequence for reviewers:
+   an "unresolved threads" count on a merged PR overstates the live defect count. Before
+   treating a thread as unfixed, check whether a follow-up PR already landed the change, then
+   resolve the thread. Do not re-fix what #14 already fixed.
+
+2. **Three of the eleven merged PRs exceeded the size gate.** PR #3 (+1199/-68, 20 files),
+   PR #7 (+2414/-0, 21 files) and PR #13 (+1007/-19, 14 files) all passed 1000 changed lines.
+   Only PR #7 also exceeded the 20-file limit. A large diff is not automatically wrong, but it
+   is the diff where a fresh-context reviewer stops reading - so it is the diff that most needs
+   a written justification and a split.
+
+3. **Ten PRs merged in one 2-hour burst.** On 2026-11-27, PRs #2, #3, #4, #7, #8, #9, #11,
+   #12, #13 and #14 merged between 15:47 and 17:53 UTC. Each one was reviewed by bots
+   (coderabbitai, cubic-dev-ai, greptile-apps) and passed `verify` + Cloudflare Pages, but no
+   human read the combined result before it landed. The burst is how a security fix (#13) and
+   the feature it fixes (#3, #4) can land in the same burst with nobody checking they agree.
+
+4. **Every PR in this history was authored by `tan-yong-sheng`.** All 11 merged PRs and the
+   one closed prototype (#6) carry the owner's own GitHub identity; nothing in the repo shows
+   whether the author is a person or an agent. There is no external contributor and no
+   dependabot merge in this repo's history. Either way the consequence is the same: unreviewed
+   self-merged output is unverified until a second reviewer checks it. Do not accept "the
+   author says it works" as evidence.
+
+5. **Verification claims were not reproducible from the checkout.** `node_modules` in a long-
+   lived working copy goes stale. A stale copy produced 9 bogus `ERR_MODULE_NOT_FOUND` test
+   failures for packages that `package.json` does declare (`jsdom`, `nanostores`,
+   `@nanostores/persistent`, `@block65/webcrypto-web-push`), while a fresh `npm ci` on the same
+   commit passed 281/281. A test run against a stale install is not evidence in either
+   direction. Always `npm ci` before reporting test health.
+
 ## Reviewer checklist
 
 - Does `npm test`, `npm run lint`, and `npm run build` actually run, with output shown?
+- Was that output produced after a fresh `npm ci`, in a clean checkout? A stale
+  `node_modules` gives false failures and false passes.
+- Does the diff exceed the size gate (1000 changed lines or 20 changed files)? If so, is there
+  a written justification, and could it be split into independently reviewable PRs?
+- Are there unresolved, non-outdated review threads on the base PR? Each one is either fixed in
+  this diff or answered with a reason; "the bot commented" is not a resolution.
+- Does the diff weaken a check it is subject to, or merge a security fix and the feature it
+  fixes without anyone checking they agree? Both are blockers.
 - Does the diff touch auth, token storage, the service worker, IndexedDB, or the `functions/`
   backend? Those are high risk: require tests plus an integration check, not just unit tests.
 - Does any new UI have a screenshot or a scripted browser check? A UI change with no visual
