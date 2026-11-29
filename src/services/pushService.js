@@ -8,6 +8,7 @@ import { settingsState } from "@/stores/settingsStore.js";
 const VAPID_PATH = "/api/push/vapid-public-key";
 const SUBSCRIBE_PATH = "/api/push/subscribe";
 const UNSUBSCRIBE_PATH = "/api/push/unsubscribe";
+const TEST_PATH = "/api/push/test";
 
 // The last subscription handed to this device. The sync fallback uses it to
 // stay quiet while the push endpoint is the one delivering notices.
@@ -166,6 +167,42 @@ export async function syncPushHiddenFeeds() {
     return "subscribed";
   } catch (error) {
     reportError(error, "notifications.push");
+    return "failed";
+  }
+}
+
+async function currentEndpoint() {
+  if (activeSubscription) return activeSubscription.endpoint;
+  const registration = await currentRegistration();
+  const subscription = await registration?.pushManager?.getSubscription?.();
+  return subscription?.endpoint ?? null;
+}
+
+/**
+ * Ask the server to push a fixed test notice to every subscribed device. A
+ * "sent" result proves delivery only; article detection is a separate path.
+ */
+export async function sendTestPush() {
+  if (!supportsPush()) return "unsupported";
+  try {
+    // Enabling notifications registers this device in the background, so a
+    // test sent too early would report "no subscribed devices" for a
+    // subscription that is about to exist.
+    await awaitPushRegistration();
+    const endpoint = await currentEndpoint();
+    const result = await postJson(TEST_PATH, { endpoint });
+    // Only this device's own delivery counts: another phone receiving the
+    // notice says nothing about this one.
+    if (result.delivered === true) return "sent";
+    if (result.devices === 0) return "unsubscribed";
+    // The server knows other devices but not this one, so nothing was sent here.
+    if (result.delivered === null) return "unregistered";
+    return "failed";
+  } catch (error) {
+    // A self-hosted build answers with the app shell instead of a result, so
+    // this is an expected answer, not a fault worth logging.
+    if (error.message === "push_endpoint_not_available") return "unavailable";
+    reportError(error, "notifications.push.test");
     return "failed";
   }
 }

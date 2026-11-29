@@ -45,6 +45,82 @@ test("worker only handles explicit updates and removes its previous offline cach
   assert.equal(activations, 1);
 });
 
+test("push renders test and article notices in the browser language", async () => {
+  const source = await readFile(new URL("../src/sw.js", import.meta.url), "utf8");
+  const scope = "https://nextflux.example/";
+  const makePush = async (language, shown) => {
+    const events = new Map();
+    runInNewContext(source, {
+      self: {
+        __WB_MANIFEST: [],
+        registration: {
+          scope,
+          showNotification: async (title, options) => {
+            shown.push({ title, ...options });
+          },
+        },
+        navigator: { language },
+        addEventListener: (type, handler) => events.set(type, handler),
+        skipWaiting: () => {},
+      },
+    });
+    return events.get("push");
+  };
+  const firePush = async (push, payload) => {
+    const pending = [];
+    push({
+      data: { text: () => JSON.stringify(payload) },
+      waitUntil: (promise) => pending.push(promise),
+    });
+    await Promise.all(pending);
+  };
+
+  for (const [language, [title, body]] of [
+    [
+      "en-US",
+      ["Test notification", "If you can read this, notifications reach this device."],
+    ],
+    ["zh-CN", ["测试通知", "看到此消息说明通知可以送达此设备。"]],
+    [
+      "fr-FR",
+      [
+        "Notification de test",
+        "Si vous voyez ceci, les notifications atteignent cet appareil.",
+      ],
+    ],
+    [
+      "tr-TR",
+      ["Test bildirimi", "Bunu görüyorsanız bildirimler bu cihaza ulaşıyor."],
+    ],
+  ]) {
+    const testShown = [];
+    const pushTest = await makePush(language, testShown);
+    await firePush(pushTest, {
+      count: 1,
+      titles: [],
+      url: "/",
+      test: true,
+    });
+    assert.equal(testShown.length, 1);
+    assert.equal(testShown[0].title, title);
+    assert.equal(testShown[0].body, body);
+    assert.equal(testShown[0].data.url, "/");
+    assert.equal(testShown[0].tag, "nextflux:test");
+  }
+
+  const articleShown = [];
+  const pushEn = await makePush("en-US", articleShown);
+  await firePush(pushEn, {
+    count: 2,
+    titles: ["First", "Second"],
+    url: "/articles",
+  });
+  assert.equal(articleShown.length, 1);
+  assert.equal(articleShown[0].title, "2 new articles");
+  assert.equal(articleShown[0].body, "First · Second");
+  assert.equal(articleShown[0].tag, "nextflux:new-articles");
+});
+
 test("notification click focuses an existing tab or opens the app", async () => {
   const events = new Map();
   const scope = "https://nextflux.example/";

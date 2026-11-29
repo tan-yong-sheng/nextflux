@@ -59,13 +59,34 @@ const NOTICE_TITLES = {
   tr: (count) => `${count} yeni makale`,
 };
 
-function noticeTitle(count) {
+// A test push carries no articles, so it gets fixed wording instead of an
+// article count that would look like real news.
+const TEST_NOTICE_TEXT = {
+  en: [
+    "Test notification",
+    "If you can read this, notifications reach this device.",
+  ],
+  zh: ["测试通知", "看到此消息说明通知可以送达此设备。"],
+  fr: [
+    "Notification de test",
+    "Si vous voyez ceci, les notifications atteignent cet appareil.",
+  ],
+  tr: [
+    "Test bildirimi",
+    "Bunu görüyorsanız bildirimler bu cihaza ulaşıyor.",
+  ],
+};
+
+function noticeLanguage() {
   // The service worker only sees its own navigator.language, not the app's
   // language setting, so a push uses the browser language.
   const language = (self.navigator?.language || "en").toLowerCase();
-  const format =
-    NOTICE_TITLES[language.split("-")[0]] || NOTICE_TITLES.en;
-  return format(count);
+  const code = language.split("-")[0];
+  return NOTICE_TITLES[code] ? code : "en";
+}
+
+function noticeTitle(count) {
+  return NOTICE_TITLES[noticeLanguage()](count);
 }
 
 function readPushNotice(data) {
@@ -79,6 +100,7 @@ function readPushNotice(data) {
         ? notice.titles.filter((title) => typeof title === "string")
         : [],
       url: typeof notice.url === "string" ? notice.url : "/",
+      test: notice.test === true,
     };
   } catch {
     return null;
@@ -86,11 +108,16 @@ function readPushNotice(data) {
 }
 
 function showPushNotice(notice) {
-  return self.registration.showNotification(noticeTitle(notice.count), {
-    body: notice.titles.join(" · "),
+  const [title, body] = notice.test
+    ? TEST_NOTICE_TEXT[noticeLanguage()]
+    : [noticeTitle(notice.count), notice.titles.join(" · ")];
+  return self.registration.showNotification(title, {
+    body,
     icon: "/icon-192x192.png",
     badge: "/icon-192x192.png",
-    tag: "nextflux:new-articles",
+    // A test notice must not replace or close a real article notice, so it
+    // gets its own tag.
+    tag: notice.test ? "nextflux:test" : "nextflux:new-articles",
     // A new batch replaces the previous notice and still alerts the reader.
     renotify: true,
     data: { url: notice.url },

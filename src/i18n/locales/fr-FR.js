@@ -374,6 +374,22 @@ export default {
       notifyDenied:
         "L'autorisation de notification a été refusée. Autorisez les notifications pour Nextflux dans les réglages du navigateur ou du système.",
       notifyUnsupported: "Ce navigateur ne prend pas en charge les notifications.",
+      testNotification: "Notification de test",
+      testNotificationHint:
+        "Envoyer une notification de test fixe pour vérifier la réception sur cet appareil.",
+      testNotificationSend: "Envoyer",
+      testNotificationSent:
+        "Test envoyé — vérifiez la réception sur cet appareil.",
+      testNotificationFailed:
+        "La notification de test n'a pas pu être envoyée.",
+      testNotificationNone:
+        "Aucun appareil abonné sur le serveur pour le moment.",
+      testNotificationUnavailable:
+        "Les notifications de test nécessitent la version hébergée : ce serveur n'a pas de point de terminaison push.",
+      testPushUnsupported:
+        "Ce navigateur ne prend pas en charge les notifications Web Push.",
+      testNotificationUnregistered:
+        "Cet appareil n'est pas encore enregistré sur le serveur. Désactivez puis réactivez les notifications, puis réessayez.",
       feeds: "FLUX",
       showHiddenFeeds: "Afficher les flux masqués",
       defaultExpandCategory: "Développer les catégories par défaut",

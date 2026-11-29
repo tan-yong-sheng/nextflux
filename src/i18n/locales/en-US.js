@@ -371,6 +371,17 @@ export default {
       notifyDenied:
         "Notification permission was denied. Allow notifications for Nextflux in your browser or system settings.",
       notifyUnsupported: "This browser does not support notifications.",
+      testNotification: "Test notification",
+      testNotificationHint:
+        "Send a fixed test push to check delivery on this device.",
+      testNotificationSend: "Send",
+      testNotificationSent:
+        "Test sent — check this device for the notification.",
+      testNotificationFailed: "The test notification could not be sent.",
+      testNotificationNone: "No subscribed devices on the server yet.",
+      testNotificationUnavailable: "Test notifications need the hosted build: this server has no push endpoint.",
+      testPushUnsupported: "This browser does not support Web Push notifications.",
+      testNotificationUnregistered: "This device is not registered on the server yet. Turn notifications off and on, then retry.",
       feeds: "FEEDS",
       showHiddenFeeds: "Show hidden feeds",
       defaultExpandCategory: "Expand categories by default",

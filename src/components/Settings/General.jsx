@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { settingsState, updateSettings } from "@/stores/settingsStore";
 import {
   CircleCheck,
@@ -25,7 +28,7 @@ import {
   requestNotificationPermission,
   supportsNotifications,
 } from "@/services/notificationService";
-import { syncPushState } from "@/services/pushService";
+import { sendTestPush, syncPushState } from "@/services/pushService";
 import { toast } from "sonner";
 export default function General() {
   const {
@@ -39,6 +42,7 @@ export default function General() {
     notifyNewArticles,
   } = useStore(settingsState);
   const { t } = useTranslation();
+  const [testPushBusy, setTestPushBusy] = useState(false);
   const toggleNotifications = async (checked) => {
     if (!checked) {
       updateSettings({ notifyNewArticles: false });
@@ -70,6 +74,29 @@ export default function General() {
     if (result === "failed") {
       toast.error(t("settings.general.notifyEnableFailed"));
     }
+  };
+
+  const sendTestNotification = async () => {
+    setTestPushBusy(true);
+    const result = await sendTestPush();
+    setTestPushBusy(false);
+    const message = {
+      sent: "testNotificationSent",
+      unsubscribed: "testNotificationNone",
+      unavailable: "testNotificationUnavailable",
+      unregistered: "testNotificationUnregistered",
+      unsupported: "testPushUnsupported",
+    }[result];
+    if (result === "sent") {
+      toast.success(t(`settings.general.${message}`));
+      return;
+    }
+    // Not failures of this device: say what is missing without an error toast.
+    if (result === "unavailable" || result === "unsubscribed" || result === "unregistered") {
+      toast.warning(t(`settings.general.${message}`));
+      return;
+    }
+    toast.error(t(`settings.general.${message ?? "testNotificationFailed"}`));
   };
   return (
     <>
@@ -121,6 +148,25 @@ export default function General() {
           }
           onChange={toggleNotifications}
         />
+        {notifyNewArticles && notificationPermission() === "granted" && (
+          <div className="flex min-h-12 items-center justify-between gap-2 bg-secondary/60 px-2.5 py-2 dark:bg-secondary/30">
+            <div className="min-w-0">
+              <p className="text-sm">{t("settings.general.testNotification")}</p>
+              <p className="text-xs text-muted-foreground">
+                {t("settings.general.testNotificationHint")}
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={testPushBusy}
+              onClick={sendTestNotification}
+            >
+              {testPushBusy && <Spinner data-icon="inline-start" />}
+              {t("settings.general.testNotificationSend")}
+            </Button>
+          </div>
+        )}
       </ItemWrapper>
       <ItemWrapper title={t("settings.general.feeds")}>
         <SwitchItem

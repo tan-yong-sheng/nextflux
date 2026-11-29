@@ -365,6 +365,17 @@ export default {
       notifyDenied:
         "Bildirim izni reddedildi. Tarayıcı veya sistem ayarlarından Nextflux için bildirimlere izin verin.",
       notifyUnsupported: "Bu tarayıcı bildirimleri desteklemiyor.",
+      testNotification: "Test bildirimi",
+      testNotificationHint:
+        "Bu cihazda bildirimin ulaşıp ulaşmadığını kontrol etmek için sabit bir test bildirimi gönderin.",
+      testNotificationSend: "Gönder",
+      testNotificationSent:
+        "Test gönderildi — bu cihazda bildirimi kontrol edin.",
+      testNotificationFailed: "Test bildirimi gönderilemedi.",
+      testNotificationNone: "Sunucuda henüz abone cihaz yok.",
+      testNotificationUnavailable: "Test bildirimleri barındırılan sürümü gerektirir: bu sunucuda push uç noktası yok.",
+      testPushUnsupported: "Bu tarayıcı Web Push bildirimlerini desteklemiyor.",
+      testNotificationUnregistered: "Bu cihaz sunucuda henüz kayıtlı değil. Bildirimleri kapatıp yeniden açın ve tekrar deneyin.",
       feeds: "BESLEMELER",
       showHiddenFeeds: "Gizli beslemeleri göster",
       defaultExpandCategory: "Kategorileri varsayılan olarak genişlet",
