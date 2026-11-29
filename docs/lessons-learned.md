@@ -25,7 +25,7 @@ problem was the process, not the code.
 | #7 `feat: back up Miniflux subscriptions to a GitHub repository` | +2414/-0, 21 files | Over both size gates (1000 lines, 20 files) and merged with 64 review comments, 18 still unresolved | PR #14 re-landed the fixes (+347/-31) 44 minutes later |
 | #3 `feat: Web Push backend for Cloudflare Pages Functions` | +1199/-68, 20 files | Over the line gate, merged before the client half (#4) it must agree with | Cross-half consistency was never checked by anyone |
 | #13 `fix: sanitize feed HTML, sandbox iframes, and add CSP headers` | +1007/-19, 14 files | Over the line gate; a security fix merged with no human reading the result | n/a - but the gap was real |
-| #2 `feat: add opt-in system notifications for new articles` | +454/-12, 19 files | 1 unresolved review thread still open: cubic P2 on `src/stores/syncStore.js:75` - `pendingNoticeArticles` snapshots `status` at sync time, so a retried notice can announce an article the user already read | Still live on the `main` branch of `tan-yong-sheng/nextflux`; no fix landed |
+| #2 `feat: add opt-in system notifications for new articles` | +454/-12, 19 files | 1 unresolved review thread: cubic P2 on `src/stores/syncStore.js:75` - `pendingNoticeArticles` snapshots `status` at sync time, so a retried notice can announce an article the user already read | Fixed by PR #24 (`fix: re-read article status before retrying a new-article notice`), which re-reads each queued status from storage before showing the notice and adds regression tests |
 
 Three patterns, in order of how often they bit:
 
@@ -35,15 +35,16 @@ Three patterns, in order of how often they bit:
 2. **A security fix and the feature it fixes merged in the same 2-hour burst** (#13 at
    16:01, #3 at 16:12, #4 at 17:15 - 74 minutes apart). No one checked that the CSP and the
    push backend agreed.
-3. **Findings were fixed in a later PR but the threads were never resolved**, so the repo now
-   reports 18 open review threads on a merged PR. A check on 2026-11-29 found 14 already
-   fixed by #14 and the last 5 (three `docs/github-backup.md` statements and missing
-   `_one`/`_other` plural forms in `en-US`/`fr-FR`) fixed by PR #18 and this PR - documentation
-   defects plus user-facing string defects: the locale forms rendered "1 feeds" / "1 abonnements", and
-   PR #18 also touched `src/components/Settings/GitHubBackup.jsx` for the count option.
+3. **Findings were fixed in a later PR but the threads were never resolved**, so on
+   2026-11-29 the repo reported 18 open review threads on merged PR #7. All 18 were
+   dispositioned the same day: 13 were already fixed by #14, and the last 5 (three
+   `docs/github-backup.md` statements and missing `_one`/`_other` plural forms in
+   `en-US`/`fr-FR`) were fixed by PR #18 and PR #19 - documentation defects plus
+   user-facing string defects: the locale forms rendered "1 feeds" / "1 abonnements".
    PR #14's own body claims all 19 threads
-   were resolved; the API disagrees. Treat an open thread on a merged PR as a pointer, not as
-   a live defect - verify first.
+   were resolved; the API disagreed. Every review thread in the repository is now
+   resolved. Treat an open thread on a merged PR as a pointer, not as a live defect -
+   verify first.
 
 ## Which verification was insufficient
 
@@ -60,7 +61,8 @@ Three patterns, in order of how often they bit:
   run against a stale install is equally worthless. **`npm ci` first, then judge.**
 - **Unit tests did not cover the failure the reviewers were pointing at.** #7's large-file
   OPML path passed the whole suite while being wrong, and #2's notification queue shipped a
-  stale-status defect the suite never exercised.
+  stale-status defect the suite never exercised. PR #24 added the regression test for the
+  #2 case (`test/newArticleNotice.test.js`).
 
 ## Rules that follow
 

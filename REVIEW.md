@@ -84,17 +84,18 @@ failures a reviewer is most likely to wave through because the diff itself looks
 
 1. **The largest diff in the repo's history merged with its review findings open.** PR #7
    (`feat: back up Miniflux subscriptions to a GitHub repository`) was +2414/-0 across 21
-   files - over the 1000-line and 20-file size gate - and carried 64 review comments. 18 of
-   its review threads are still unresolved and non-outdated today. The fixes landed afterwards
-   in PR #14
-   (+347/-31), but the GitHub threads were never marked resolved. A check on 2026-11-29 found
-   13 of the 18 already fixed by PR #14 and the other 5 fixed by PR #18 (`fix: correct GitHub
-   backup docs and add missing i18n plural forms`) and this PR - three `docs/github-backup.md`
+   files - over the 1000-line and 20-file size gate - and carried 64 review comments, 18 of
+   which were left unresolved. The fixes landed afterwards in PR #14
+   (+347/-31), but the GitHub threads were never marked resolved at the time. On 2026-11-29
+   all 18 were dispositioned: 13 were already fixed by PR #14 and the other 5 were fixed by
+   PR #18 (`fix: correct GitHub backup docs and add missing i18n plural forms`) and PR #19 -
+   three `docs/github-backup.md`
    statements (branch creation and the `branchMissing` rejection of a missing branch in a
    non-empty repository, restore `sha={branch}`, the 403 row) and missing `_one`/`_other`
    plural forms in the `en-US`/`fr-FR` locales, which rendered "1 feeds" / "1 abonnements".
-   Consequence for reviewers:
-   an "unresolved threads" count on a merged PR overstates the live defect count. Before
+   Every review thread in the repository is now resolved. Consequence for reviewers:
+   an "unresolved threads" count on a merged PR overstates the live defect count at the
+   moment it is read, because fixes can land without the thread being closed. Before
    treating a thread as unfixed, check whether a follow-up PR already landed the change, then
    resolve the thread. Do not re-fix what #14 already fixed.
 
