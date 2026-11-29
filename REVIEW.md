@@ -93,13 +93,14 @@ failures a reviewer is most likely to wave through because the diff itself looks
    statements (branch creation and the `branchMissing` rejection of a missing branch in a
    non-empty repository, restore `sha={branch}`, the 403 row) and missing `_one`/`_other`
    plural forms in the `en-US`/`fr-FR` locales, which rendered "1 feeds" / "1 abonnements".
-   Every review thread in the repository is now resolved. Consequence for reviewers:
+   A GraphQL sweep of every merged PR on 2026-11-30 found no unresolved, non-outdated review
+   thread. Consequence for reviewers:
    an "unresolved threads" count on a merged PR overstates the live defect count at the
    moment it is read, because fixes can land without the thread being closed. Before
    treating a thread as unfixed, check whether a follow-up PR already landed the change, then
    resolve the thread. Do not re-fix what #14 already fixed.
 
-2. **Three of the eleven merged PRs exceeded the size gate.** PR #3 (+1199/-68, 20 files),
+2. **Three of the eleven PRs merged by 2026-11-27 exceeded the size gate.** PR #3 (+1199/-68, 20 files),
    PR #7 (+2414/-0, 21 files) and PR #13 (+1007/-19, 14 files) all passed 1000 changed lines.
    Only PR #7 also exceeded the 20-file limit. A large diff is not automatically wrong, but it
    is the diff where a fresh-context reviewer stops reading - so it is the diff that most needs
@@ -111,8 +112,8 @@ failures a reviewer is most likely to wave through because the diff itself looks
    human read the combined result before it landed. The burst is how a security fix (#13) and
    the feature it fixes (#3, #4) can land in the same burst with nobody checking they agree.
 
-4. **Every PR in this history was authored by `tan-yong-sheng`.** All 11 merged PRs and the
-   one closed prototype (#6) carry the owner's own GitHub identity; nothing in the repo shows
+4. **Every PR in this history was authored by `tan-yong-sheng`.** All 21 merged PRs (as of
+   2026-11-30) and the one closed prototype (#6) carry the owner's own GitHub identity; nothing in the repo shows
    whether the author is a person or an agent. There is no external contributor and no
    dependabot merge in this repo's history. Either way the consequence is the same: unreviewed
    self-merged output is unverified until a second reviewer checks it. Do not accept "the

@@ -6,7 +6,8 @@ actual PR history. Every claim here is traceable to a merged or closed PR in
 
 ## How this repo's PRs are produced
 
-All 11 merged PRs (and the one closed prototype) were authored by `tan-yong-sheng` - the
+All 21 merged PRs (and the one closed prototype), as of 2026-11-30, were authored by
+`tan-yong-sheng` - the
 repository owner's own account, in a workflow the owner describes as fully automated. There
 is no external contributor and no dependabot merge in the history. Two consequences:
 
@@ -25,7 +26,9 @@ problem was the process, not the code.
 | #7 `feat: back up Miniflux subscriptions to a GitHub repository` | +2414/-0, 21 files | Over both size gates (1000 lines, 20 files) and merged with 64 review comments, 18 still unresolved | PR #14 re-landed the fixes (+347/-31) 44 minutes later |
 | #3 `feat: Web Push backend for Cloudflare Pages Functions` | +1199/-68, 20 files | Over the line gate, merged before the client half (#4) it must agree with | Cross-half consistency was never checked by anyone |
 | #13 `fix: sanitize feed HTML, sandbox iframes, and add CSP headers` | +1007/-19, 14 files | Over the line gate; a security fix merged with no human reading the result | n/a - but the gap was real |
-| #2 `feat: add opt-in system notifications for new articles` | +454/-12, 19 files | 1 unresolved review thread: cubic P2 on `src/stores/syncStore.js:75` - `pendingNoticeArticles` snapshots `status` at sync time, so a retried notice can announce an article the user already read | Fixed by PR #24 (`fix: re-read article status before retrying a new-article notice`), which re-reads each queued status from storage before showing the notice and adds regression tests |
+| #2 `feat: add opt-in system notifications for new articles` | +454/-12, 19 files | 1 unresolved review thread: cubic P2 on `src/stores/syncStore.js:75` - `pendingNoticeArticles` snapshots `status` at sync time, so a retried notice can announce an article the user already read | Fixed by PR #24 (`fix: re-read article status before retrying a new-article notice`), which re-reads each queued status from storage before showing the notice (keeping the
+   queued snapshot when a status read fails, so a transient storage error cannot drop the
+   notice) and adds regression tests |
 
 Three patterns, in order of how often they bit:
 
@@ -42,8 +45,8 @@ Three patterns, in order of how often they bit:
    `en-US`/`fr-FR`) were fixed by PR #18 and PR #19 - documentation defects plus
    user-facing string defects: the locale forms rendered "1 feeds" / "1 abonnements".
    PR #14's own body claims all 19 threads
-   were resolved; the API disagreed. Every review thread in the repository is now
-   resolved. Treat an open thread on a merged PR as a pointer, not as a live defect -
+   were resolved; the API disagreed. A GraphQL sweep of every merged PR on 2026-11-30 found
+   no unresolved, non-outdated review thread. Treat an open thread on a merged PR as a pointer, not as a live defect -
    verify first.
 
 ## Which verification was insufficient
