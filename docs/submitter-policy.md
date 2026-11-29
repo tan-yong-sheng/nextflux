@@ -5,7 +5,7 @@ submission that does not meet the bar.
 
 ## Current state: no external submitters
 
-Every PR in this repository's history as of 2026-11-29 (11 merged, 1 closed, 2 open) was
+Every PR in this repository's history as of 2026-11-30 (21 merged, 1 closed, 0 open) was
 authored by `tan-yong-sheng` - the owner's own account, in a workflow the owner describes as
 fully automated. There are no external contributors, and issues are disabled on this
 repository.
