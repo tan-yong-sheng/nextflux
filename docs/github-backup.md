@@ -45,7 +45,7 @@ nextflux/
 3. Skip the commit when the content is byte-identical.
 4. Write the OPML and `meta.json` in **one commit** through the git database API
    (`POST /git/trees` → `POST /git/commits` → `PATCH /git/refs/heads/{branch}`, or
-   `POST /git/refs` when the branch does not exist yet), with a
+   `POST /git/refs` for a brand-new, empty repository), with a
    message such as `backup: example.com user 2026-11-23 (142 feeds)`. The contents API
    creates one commit per file, which would double the history of every backup.
 5. On a failed ref update (409 or 422, the branch head moved), build the commit again on
@@ -112,7 +112,7 @@ Settings → Backup, new "GitHub backup" section: repo, branch, path, token, *Te
 |---|---|---|
 | 401 | bad or expired token | ask to re-enter |
 | 403 | missing scope or rate limit | show a permission/rate-limit message and offer retry; the API does not name the missing scope |
-| 404 | repo, branch, or path missing | verify repo/branch; create the path on first backup |
+| 404 | repo, branch, or path missing | verify repo/branch; create the path on first backup (a new branch is created only for an empty repository) |
 | 409 / 422 | branch head moved since the read | rebuild the commit on the current head, retry once |
 | offline | network error | toast, retry on next trigger |
 
