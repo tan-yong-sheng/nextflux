@@ -48,6 +48,9 @@ nextflux/
    `POST /git/refs` for a brand-new, empty repository), with a
    message such as `backup: example.com user 2026-11-23 (142 feeds)`. The contents API
    creates one commit per file, which would double the history of every backup.
+   A configured branch that is missing from a repository that already has commits is a
+   configuration error, not a first backup: the request is rejected with `branchMissing`
+   rather than starting an unrelated history.
 5. On a failed ref update (409 or 422, the branch head moved), build the commit again on
    top of the current head and retry once; on a second failure, report and stop.
 
@@ -112,7 +115,7 @@ Settings → Backup, new "GitHub backup" section: repo, branch, path, token, *Te
 |---|---|---|
 | 401 | bad or expired token | ask to re-enter |
 | 403 | missing scope or rate limit | show a permission/rate-limit message and offer retry; the API does not name the missing scope |
-| 404 | repo, branch, or path missing | verify repo/branch; create the path on first backup (a new branch is created only for an empty repository) |
+| 404 | repo, branch, or path missing | verify repo/branch; create the path on first backup. A missing branch in a non-empty repository is rejected as `branchMissing`; a branch is created only for an empty repository |
 | 409 / 422 | branch head moved since the read | rebuild the commit on the current head, retry once |
 | offline | network error | toast, retry on next trigger |
 
