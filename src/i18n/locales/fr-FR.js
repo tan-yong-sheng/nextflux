@@ -386,6 +386,8 @@ export default {
         "Aucun appareil abonné sur le serveur pour le moment.",
       testNotificationUnavailable:
         "Les notifications de test nécessitent la version hébergée : ce serveur n'a pas de point de terminaison push.",
+      testPushUnsupported:
+        "Ce navigateur ne prend pas en charge les notifications Web Push.",
       testNotificationUnregistered:
         "Cet appareil n'est pas encore enregistré sur le serveur. Désactivez puis réactivez les notifications, puis réessayez.",
       feeds: "FLUX",

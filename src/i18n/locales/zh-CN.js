@@ -362,6 +362,7 @@ export default {
       testNotificationFailed: "测试通知发送失败。",
       testNotificationNone: "服务器上还没有已订阅的设备。",
       testNotificationUnavailable: "测试通知需要托管版本：此服务器没有推送端点。",
+      testPushUnsupported: "此浏览器不支持 Web Push 通知。",
       testNotificationUnregistered: "此设备尚未在服务器上登记，请关闭通知再打开后重试。",
       feeds: "订阅",
       showHiddenFeeds: "显示隐藏订阅",

@@ -85,7 +85,7 @@ export default function General() {
       unsubscribed: "testNotificationNone",
       unavailable: "testNotificationUnavailable",
       unregistered: "testNotificationUnregistered",
-      unsupported: "notifyUnsupported",
+      unsupported: "testPushUnsupported",
     }[result];
     if (result === "sent") {
       toast.success(t(`settings.general.${message}`));

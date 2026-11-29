@@ -380,6 +380,7 @@ export default {
       testNotificationFailed: "The test notification could not be sent.",
       testNotificationNone: "No subscribed devices on the server yet.",
       testNotificationUnavailable: "Test notifications need the hosted build: this server has no push endpoint.",
+      testPushUnsupported: "This browser does not support Web Push notifications.",
       testNotificationUnregistered: "This device is not registered on the server yet. Turn notifications off and on, then retry.",
       feeds: "FEEDS",
       showHiddenFeeds: "Show hidden feeds",
