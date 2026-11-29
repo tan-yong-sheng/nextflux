@@ -250,7 +250,7 @@ export default function EditFeedModal() {
                 />
                 <CollapsibleContent className="overflow-visible">
                   <div className="flex flex-col gap-4 pt-2">
-<FeedAdvancedOptionsFields
+                    <FeedAdvancedOptionsFields
                       values={formData}
                       onChange={(field, value) =>
                         setFormData({
@@ -259,7 +259,7 @@ export default function EditFeedModal() {
                         })
                       }
                     />
-                                        <Field orientation="horizontal">
+                    <Field orientation="horizontal">
                       <Checkbox
                         value="crawler"
                         checked={formData.crawler}
