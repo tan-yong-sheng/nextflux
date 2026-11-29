@@ -44,7 +44,8 @@ nextflux/
 2. `GET /repos/{owner}/{repo}/contents/{path}?ref={branch}` → current blob `sha`, or 404.
 3. Skip the commit when the content is byte-identical.
 4. Write the OPML and `meta.json` in **one commit** through the git database API
-   (`POST /git/trees` → `POST /git/commits` → `PATCH /git/refs/heads/{branch}`), with a
+   (`POST /git/trees` → `POST /git/commits` → `PATCH /git/refs/heads/{branch}`, or
+   `POST /git/refs` when the branch does not exist yet), with a
    message such as `backup: example.com user 2026-11-23 (142 feeds)`. The contents API
    creates one commit per file, which would double the history of every backup.
 5. On a failed ref update (409 or 422, the branch head moved), build the commit again on
@@ -52,7 +53,7 @@ nextflux/
 
 ## Restore flow
 
-1. `GET /repos/{owner}/{repo}/commits?path={path}&per_page=20`.
+1. `GET /repos/{owner}/{repo}/commits?path={path}&per_page=20&sha={branch}`.
 2. `GET /repos/{owner}/{repo}/contents/{path}?ref={commitSha}` → base64 → OPML text.
 3. Parse the OPML (the `outline` walk in `src/domain/github/opml.js`); collect
    `outline[xmlUrl]` and its category.
@@ -110,7 +111,7 @@ Settings → Backup, new "GitHub backup" section: repo, branch, path, token, *Te
 | Status | Meaning | Action |
 |---|---|---|
 | 401 | bad or expired token | ask to re-enter |
-| 403 | missing scope or rate limit | name the missing permission / retry later |
+| 403 | missing scope or rate limit | show a permission/rate-limit message and offer retry; the API does not name the missing scope |
 | 404 | repo, branch, or path missing | verify repo/branch; create the path on first backup |
 | 409 / 422 | branch head moved since the read | rebuild the commit on the current head, retry once |
 | offline | network error | toast, retry on next trigger |
