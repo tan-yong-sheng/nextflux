@@ -25,7 +25,7 @@ problem was the process, not the code.
 | #7 `feat: back up Miniflux subscriptions to a GitHub repository` | +2414/-0, 21 files | Over both size gates (1000 lines, 20 files) and merged with 64 review comments, 18 still unresolved | PR #14 re-landed the fixes (+347/-31) 44 minutes later |
 | #3 `feat: Web Push backend for Cloudflare Pages Functions` | +1199/-68, 20 files | Over the line gate, merged before the client half (#4) it must agree with | Cross-half consistency was never checked by anyone |
 | #13 `fix: sanitize feed HTML, sandbox iframes, and add CSP headers` | +1007/-19, 14 files | Over the line gate; a security fix merged with no human reading the result | n/a - but the gap was real |
-| #2 `feat: add opt-in system notifications for new articles` | +454/-12, 19 files | 1 unresolved review thread still open: cubic P2 on `src/stores/syncStore.js:70` - `pendingNoticeArticles` snapshots `status` at sync time, so a retried notice can announce an article the user already read | Still live in `origin/main`; no fix landed |
+| #2 `feat: add opt-in system notifications for new articles` | +454/-12, 19 files | 1 unresolved review thread still open: cubic P2 on `src/stores/syncStore.js:75` - `pendingNoticeArticles` snapshots `status` at sync time, so a retried notice can announce an article the user already read | Still live on the `main` branch of `tan-yong-sheng/nextflux`; no fix landed |
 
 Three patterns, in order of how often they bit:
 
