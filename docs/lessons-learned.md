@@ -37,8 +37,9 @@ Three patterns, in order of how often they bit:
    push backend agreed.
 3. **Findings were fixed in a later PR but the threads were never resolved**, so the repo now
    reports 18 open review threads on a merged PR. A check on 2026-11-29 found 14 already
-   fixed by #14 and 4 still live (two `docs/github-backup.md` mismatches and missing
-   `_one`/`_other` plural forms in `en-US`/`fr-FR`). PR #14's own body claims all 19 threads
+   fixed by #14 and the last 4 (two `docs/github-backup.md` mismatches and missing
+   `_one`/`_other` plural forms in `en-US`/`fr-FR`) fixed by PR #18 - every one of them a
+   documentation or wording defect, not a code fault. PR #14's own body claims all 19 threads
    were resolved; the API disagrees. Treat an open thread on a merged PR as a pointer, not as
    a live defect - verify first.
 

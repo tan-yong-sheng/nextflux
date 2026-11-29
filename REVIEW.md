@@ -88,8 +88,10 @@ failures a reviewer is most likely to wave through because the diff itself looks
    its review threads are still unresolved and non-outdated today. The fixes landed afterwards
    in PR #14
    (+347/-31), but the GitHub threads were never marked resolved. A check on 2026-11-29 found
-   14 of the 18 already fixed by #14; the other 4 are still live (two `docs/github-backup.md`
-   mismatches and missing `_one`/`_other` plural forms in the `en-US`/`fr-FR` locales).
+   14 of the 18 already fixed by #14 and the other 4 fixed by PR #18 (`fix: correct GitHub
+   backup docs and add missing i18n plural forms`) - two `docs/github-backup.md` mismatches
+   and missing `_one`/`_other` plural forms in the `en-US`/`fr-FR` locales. All 18 turned out
+   to be documentation or wording defects, not live code faults.
    Consequence for reviewers:
    an "unresolved threads" count on a merged PR overstates the live defect count. Before
    treating a thread as unfixed, check whether a follow-up PR already landed the change, then
