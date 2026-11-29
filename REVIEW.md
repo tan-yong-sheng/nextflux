@@ -89,9 +89,10 @@ failures a reviewer is most likely to wave through because the diff itself looks
    in PR #14
    (+347/-31), but the GitHub threads were never marked resolved. A check on 2026-11-29 found
    13 of the 18 already fixed by PR #14 and the other 5 fixed by PR #18 (`fix: correct GitHub
-   backup docs and add missing i18n plural forms`) - three `docs/github-backup.md` statements
-   (branch creation, restore `sha={branch}`, the 403 row) and missing `_one`/`_other` plural
-   forms in the `en-US`/`fr-FR` locales, which rendered "1 feeds" / "1 abonnements".
+   backup docs and add missing i18n plural forms`) and this PR - three `docs/github-backup.md`
+   statements (branch creation and the `branchMissing` rejection of a missing branch in a
+   non-empty repository, restore `sha={branch}`, the 403 row) and missing `_one`/`_other`
+   plural forms in the `en-US`/`fr-FR` locales, which rendered "1 feeds" / "1 abonnements".
    Consequence for reviewers:
    an "unresolved threads" count on a merged PR overstates the live defect count. Before
    treating a thread as unfixed, check whether a follow-up PR already landed the change, then
