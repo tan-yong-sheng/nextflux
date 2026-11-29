@@ -179,13 +179,6 @@ const loadedFonts = new Set();
 const loadingFonts = new Map();
 
 /**
- * 检查字体是否已加载
- */
-export function isFontLoaded(fontFamily) {
-  return loadedFonts.has(fontFamily);
-}
-
-/**
  * 加载单个字体
  */
 export function loadFont(fontFamily) {
@@ -280,28 +273,6 @@ export function loadFonts(fontFamilies) {
 }
 
 /**
- * 在空闲时预加载字体
- */
-export function preloadLikelyFont(fontFamily) {
-  if (SYSTEM_FONTS.some((f) => f.value === fontFamily) || loadedFonts.has(fontFamily)) {
-    return;
-  }
-
-  if ("requestIdleCallback" in window) {
-    requestIdleCallback(
-      () => {
-        loadFont(fontFamily).catch(() => {});
-      },
-      { timeout: 5000 }
-    );
-  } else {
-    setTimeout(() => {
-      loadFont(fontFamily).catch(() => {});
-    }, 100);
-  }
-}
-
-/**
  * 获取字体的 CSS font-family 值
  */
 export function getFontFamilyValue(fontFamily) {
@@ -326,20 +297,3 @@ export function getFontFamilyValue(fontFamily) {
   return fontFamily;
 }
 
-/**
- * 获取字体配置
- */
-export function getFontConfig(fontFamily) {
-  return ALL_CUSTOM_FONTS[fontFamily] || null;
-}
-
-export default {
-  loadFont,
-  loadFonts,
-  isFontLoaded,
-  preloadLikelyFont,
-  getFontFamilyValue,
-  getFontConfig,
-  FONT_CATEGORIES,
-  SYSTEM_FONTS,
-};

@@ -28,7 +28,6 @@ import { accountStorageKey } from "@/domain/auth/accounts.js";
 export const isOnline = atom(navigator.onLine);
 export const isSyncing = atom(false);
 export const lastSync = atom(getLastSyncTime());
-export const error = atom(null);
 export const syncProgress = atom({ phase: "idle", received: 0 });
 
 let syncInterval = null;
@@ -80,13 +79,12 @@ function mergeNoticeCandidates(pending, added) {
   return next;
 }
 
-export function sync() {
+function sync() {
   if (inFlight) return inFlight;
   if (!isOnline.get()) return Promise.resolve();
   controller = new AbortController();
   const signal = controller.signal;
   isSyncing.set(true);
-  error.set(null);
   syncProgress.set({ phase: "loading", received: 0 });
   const settings = settingsState.get();
   let runAllowsNotice = false;
@@ -175,7 +173,7 @@ export function sync() {
       failures += 1;
       retryAfter =
         Date.now() + Math.min(30 * 60_000, 30_000 * 2 ** (failures - 1));
-      error.set(reportError(syncError, "sync.run"));
+      reportError(syncError, "sync.run");
     })
     .finally(() => {
       isSyncing.set(false);

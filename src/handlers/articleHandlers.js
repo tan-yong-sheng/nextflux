@@ -4,7 +4,6 @@ import {
   updateArticleStatus,
   markAllAsRead,
   markAboveAsRead,
-  markBelowAsRead,
   loadingOriginContent,
 } from "../stores/articlesStore.js";
 import minifluxAPI from "@/api/miniflux";
@@ -52,15 +51,6 @@ export const handleMarkAboveAsRead = async (articleId) => {
     await markAboveAsRead(articleId);
   } catch (err) {
     reportError(err, "article.markAboveRead");
-  }
-};
-
-// 处理标记下方文章为已读
-export const handleMarkBelowAsRead = async (articleId) => {
-  try {
-    await markBelowAsRead(articleId);
-  } catch (err) {
-    reportError(err, "article.markBelowRead");
   }
 };
 

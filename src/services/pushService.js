@@ -104,12 +104,6 @@ async function currentRegistration() {
   return ready || existing || null;
 }
 
-export async function refreshPushSubscription() {
-  const registration = await currentRegistration();
-  activeSubscription = (await registration?.pushManager?.getSubscription?.()) || null;
-  return activeSubscription;
-}
-
 // The startup registration runs in parallel with the first sync; the notice
 // gate waits for it so a push-enabled device never also raises a local notice.
 let pendingRegistration = null;

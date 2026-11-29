@@ -71,7 +71,6 @@ export default {
     refresh: "Actualiser",
     markAllRead: "Tout marquer comme lu",
     markAboveAsRead: "Marquer au-dessus comme lu",
-    markBelowAsRead: "Marquer ci-dessous comme lu",
     markAsRead: "Marquer comme lu",
     markAsUnread: "Marquer comme non lu",
   },

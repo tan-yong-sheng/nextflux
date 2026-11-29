@@ -19,9 +19,8 @@ import {
 } from "../domain/github/opml.js";
 import { buildBackupPaths, getBackupConfig } from "./githubBackupConfig.js";
 
-export { GitHubError };
 
-export const missingFeedApi = () => {
+const missingFeedApi = () => {
   throw new GitHubError(0, "missingFeedApi");
 };
 

@@ -23,4 +23,3 @@ export function useFontLoader() {
   return getFontFamilyValue(fontFamily);
 }
 
-export default useFontLoader;
