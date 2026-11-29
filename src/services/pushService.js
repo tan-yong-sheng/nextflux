@@ -8,6 +8,7 @@ import { settingsState } from "@/stores/settingsStore.js";
 const VAPID_PATH = "/api/push/vapid-public-key";
 const SUBSCRIBE_PATH = "/api/push/subscribe";
 const UNSUBSCRIBE_PATH = "/api/push/unsubscribe";
+const TEST_PATH = "/api/push/test";
 
 // The last subscription handed to this device. The sync fallback uses it to
 // stay quiet while the push endpoint is the one delivering notices.
@@ -166,6 +167,22 @@ export async function syncPushHiddenFeeds() {
     return "subscribed";
   } catch (error) {
     reportError(error, "notifications.push");
+    return "failed";
+  }
+}
+
+/**
+ * Ask the server to push a fixed test notice to every subscribed device. A
+ * "sent" result proves delivery only; article detection is a separate path.
+ */
+export async function sendTestPush() {
+  if (!supportsPush()) return "unsupported";
+  try {
+    const result = await postJson(TEST_PATH, {});
+    if (result.sent > 0) return "sent";
+    return result.devices > 0 ? "failed" : "unsubscribed";
+  } catch (error) {
+    reportError(error, "notifications.push.test");
     return "failed";
   }
 }
