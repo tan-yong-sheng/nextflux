@@ -184,12 +184,12 @@ async function currentEndpoint() {
  */
 export async function sendTestPush() {
   if (!supportsPush()) return "unsupported";
-  // Enabling notifications registers this device in the background, so a test
-  // sent too early would report "no subscribed devices" for a subscription
-  // that is about to exist.
-  await awaitPushRegistration();
-  const endpoint = await currentEndpoint();
   try {
+    // Enabling notifications registers this device in the background, so a
+    // test sent too early would report "no subscribed devices" for a
+    // subscription that is about to exist.
+    await awaitPushRegistration();
+    const endpoint = await currentEndpoint();
     const result = await postJson(TEST_PATH, { endpoint });
     // Only this device's own delivery counts: another phone receiving the
     // notice says nothing about this one.

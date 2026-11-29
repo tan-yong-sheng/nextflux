@@ -38,15 +38,42 @@ export async function onRequestPost({ request, env }) {
   if (gone.length) await pruneSubscriptions(env, auth.user.id, gone);
 
   const sent = results.filter(({ outcome }) => outcome === "sent").length;
-  const failed = results.filter(({ outcome }) =>
-    outcome.startsWith("failed"),
-  ).length;
+  const failures = results.filter(({ outcome }) => outcome.startsWith("failed"));
+  const failed = failures.length;
+  if (failed > 0) {
+    const reasons = {};
+    for (const { outcome } of failures) {
+      reasons[outcome] = (reasons[outcome] ?? 0) + 1;
+    }
+    console.error("web_push_test_delivery_failed", {
+      userId: auth.user.id,
+      sent,
+      failed,
+      reasons,
+      pruned: gone.length,
+    });
+  }
   // null means this device has no subscription on the server, so the caller
   // reports that instead of claiming a delivery it cannot see.
   const own = endpoint
     ? results.find((result) => result.endpoint === endpoint)
     : null;
   const delivered = own ? own.outcome === "sent" : null;
+  if (sent === 0 && failed > 0) {
+    return json(
+      {
+        ok: false,
+        error: "push_delivery_failed",
+        devices: results.length,
+        sent,
+        failed,
+        pruned: gone.length,
+        delivered,
+      },
+      { status: 502 },
+    );
+  }
+
   return json({
     ok: true,
     devices: results.length,

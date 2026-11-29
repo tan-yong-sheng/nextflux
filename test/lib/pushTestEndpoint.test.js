@@ -179,7 +179,7 @@ test("test push sends the fixed notice through the push pipeline", async () => {
   assert.deepEqual(decryptPayload(pushes[0].body), TEST_NOTICE);
 });
 
-test("test push reports delivery failure for this device only", async () => {
+test("test push reports partial delivery while preserving this device status", async () => {
   const env = makeEnv();
   const otherKey = jwkKey();
   await saveSubscription(env, 1, subscription);
@@ -204,6 +204,37 @@ test("test push reports delivery failure for this device only", async () => {
     pruned: 0,
     delivered: true,
   });
+});
+
+test("test push logs failure reasons and returns 502 when every delivery fails", async () => {
+  const env = makeEnv();
+  await saveSubscription(env, 1, subscription);
+  const logged = [];
+  const originalError = console.error;
+  console.error = (...args) => logged.push(args);
+  let response;
+  try {
+    response = await withDelivery(
+      async () => new Response(null, { status: 503 }),
+      () => onRequestPost({ request: postTest(undefined, subscription.endpoint), env }),
+    );
+  } finally {
+    console.error = originalError;
+  }
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), {
+    ok: false,
+    error: "push_delivery_failed",
+    devices: 1,
+    sent: 0,
+    failed: 1,
+    pruned: 0,
+    delivered: false,
+  });
+  assert.deepEqual(logged, [[
+    "web_push_test_delivery_failed",
+    { userId: 1, sent: 0, failed: 1, reasons: { "failed:503": 1 }, pruned: 0 },
+  ]]);
 });
 
 test("test push prunes subscriptions the push service reports gone", async () => {
