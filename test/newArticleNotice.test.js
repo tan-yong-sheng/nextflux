@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   collectNewArticleNotice,
+  mergeRefreshedNoticeQueue,
   notificationRunEnabled,
   refreshNoticeStatuses,
 } from "../src/domain/notifications/newArticleNotice.js";
@@ -140,4 +141,45 @@ test("a retried notice does not announce an article the user read", async () => 
     { id: 1, hide_globally: false },
   ]);
   assert.deepEqual(notice, { count: 1, titles: ["Article 2"] });
+});
+
+test("folds a refresh into a queue another tab rewrote meanwhile", () => {
+  const previous = [
+    { id: 1, feedId: 1, status: "unread", title: "Article 1" },
+    { id: 2, feedId: 1, status: "unread", title: "Article 2" },
+  ];
+  const refreshed = [
+    { ...previous[0], status: "read" },
+    previous[1],
+  ];
+  // The other tab queued article 3 and dropped nothing.
+  const latest = [
+    { id: 3, feedId: 1, status: "unread", title: "Article 3" },
+    previous[0],
+    previous[1],
+  ];
+  assert.deepEqual(mergeRefreshedNoticeQueue(latest, previous, refreshed), [
+    latest[0],
+    { ...previous[0], status: "read" },
+    previous[1],
+  ]);
+});
+
+test("a refresh does not resurrect entries another tab cleared", () => {
+  const previous = [{ id: 1, feedId: 1, status: "unread", title: "Article 1" }];
+  const refreshed = [{ ...previous[0], status: "read" }];
+  assert.deepEqual(mergeRefreshedNoticeQueue([], previous, refreshed), []);
+});
+
+test("a refresh removes an article deleted while another tab wrote", () => {
+  const previous = [
+    { id: 1, feedId: 1, status: "unread", title: "Article 1" },
+    { id: 2, feedId: 1, status: "unread", title: "Article 2" },
+  ];
+  const refreshed = [previous[0]];
+  const latest = [previous[0], previous[1], { id: 3, feedId: 1, status: "unread", title: "Article 3" }];
+  assert.deepEqual(mergeRefreshedNoticeQueue(latest, previous, refreshed), [
+    previous[0],
+    latest[2],
+  ]);
 });

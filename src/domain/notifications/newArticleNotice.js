@@ -77,3 +77,30 @@ export async function refreshNoticeStatuses(articles, getStatus) {
   }
   return refreshed;
 }
+
+/**
+ * Fold a refreshed queue into the queue as it stands now.
+ *
+ * `previous` is the snapshot that was refreshed and `refreshed` its result, so
+ * an id missing from `refreshed` was deleted and a status in it is current. The
+ * queue can be rewritten while the status reads are in flight (browsers without
+ * Web Locks run tabs side by side), so the result must not overwrite entries it
+ * never saw: `latest` keeps its order and any entries another tab added, and
+ * only the refreshed statuses and deletions are applied to it.
+ */
+export function mergeRefreshedNoticeQueue(latest, previous, refreshed) {
+  const refreshedStatus = new Map(
+    refreshed.map((article) => [article.id, article.status]),
+  );
+  const gone = new Set(
+    previous
+      .filter((article) => !refreshedStatus.has(article.id))
+      .map((article) => article.id),
+  );
+  return (latest ?? [])
+    .filter((article) => !gone.has(article.id))
+    .map((article) => {
+      const status = refreshedStatus.get(article.id);
+      return status === undefined ? article : { ...article, status };
+    });
+}
