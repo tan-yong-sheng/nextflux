@@ -128,11 +128,22 @@ function sync() {
       // stored status is only a snapshot: the user may have read one since.
       // Read the current status back before offering them again. An empty
       // queue costs nothing here.
+      const previousQueued = pendingNoticeArticles.get();
       const queued = await refreshNoticeStatuses(
-        pendingNoticeArticles.get(),
+        previousQueued,
         async (id) => (await getArticleById(id))?.status ?? null,
       );
-      if (queued.length !== pendingNoticeArticles.get().length) {
+      // Persist every change, not only removals: a status that flips to
+      // "read" must survive a later run whose status read fails, otherwise
+      // the stale snapshot announces the article again.
+      const changed =
+        queued.length !== previousQueued.length ||
+        queued.some(
+          (article, index) =>
+            article.id !== previousQueued[index]?.id ||
+            article.status !== previousQueued[index]?.status,
+        );
+      if (changed) {
         pendingNoticeArticles.set(queued);
       }
       const candidates = mergeNoticeCandidates(queued, newArticles);
