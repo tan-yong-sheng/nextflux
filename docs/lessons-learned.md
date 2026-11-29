@@ -94,3 +94,15 @@ Worth keeping, so a future cleanup does not remove it:
   focused diff with a written account of what changed and why.
 - The secret-hygiene rules are real: no Miniflux token, VAPID key or GitHub token is
   committed, logged, or embedded in the client bundle.
+
+## Tooling notes that cost time
+
+- `gh pr create` in this repo has refused with "you must first push the current branch"
+  even after the push succeeded. Pass `--head <branch> --base main` explicitly.
+- `git add -A` is refused by a harness guardrail here. Add the paths you mean:
+  `git add REVIEW.md docs/lessons-learned.md`.
+- `npm run lint` can resolve a global ESLint 6.4.0 on a fresh checkout and then exit 2
+  with "ESLint couldn't find a configuration file". The project's ESLint is v9; run
+  `node node_modules/eslint/bin/eslint.js .` and report that number.
+- A test run against a stale `node_modules` reports failures that do not exist. Run
+  `npm ci` first, then report the counts.
