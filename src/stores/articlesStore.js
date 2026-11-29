@@ -28,11 +28,9 @@ export const loading = atom(false);
 export const loadingMore = atom(false); // 加载更多文章
 export const loadingOriginContent = atom(false);
 export const markingAllAsRead = atom(false);
-export const error = atom(null);
 export const imageGalleryActive = atom(false);
 export const hasMore = atom(true);
 export const currentPage = atom(1);
-export const pageSize = atom(30);
 export const visibleRange = atom({
   startIndex: 0,
   endIndex: 0,
@@ -202,8 +200,4 @@ async function markArticleRangeAsRead(articleId, direction) {
 
 export function markAboveAsRead(articleId) {
   return markArticleRangeAsRead(articleId, "above");
-}
-
-export function markBelowAsRead(articleId) {
-  return markArticleRangeAsRead(articleId, "below");
 }

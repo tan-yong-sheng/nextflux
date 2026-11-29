@@ -72,7 +72,6 @@ export default {
     refresh: "Yenile",
     markAllRead: "Tümünü Okundu Olarak İşaretle",
     markAboveAsRead: "Yukarıyı Okundu Olarak İşaretle",
-    markBelowAsRead: "Aşağıyı Okundu Olarak İşaretle",
     markAsRead: "Okundu Olarak İşaretle",
     markAsUnread: "Okunmadı Olarak İşaretle",
   },

@@ -71,7 +71,6 @@ export default {
     refresh: "Refresh",
     markAllRead: "Mark All as Read",
     markAboveAsRead: "Mark Above as Read",
-    markBelowAsRead: "Mark Below as Read",
     markAsRead: "Mark as Read",
     markAsUnread: "Mark as Unread",
   },

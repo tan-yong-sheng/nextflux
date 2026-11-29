@@ -19,7 +19,6 @@ export {
 
 export const feeds = atom([]);
 export const categories = atom([]);
-export const error = atom(null);
 
 import { sessionAccount } from "@/stores/authStore.js";
 import { accountStorageKey } from "@/domain/auth/accounts.js";
@@ -44,7 +43,7 @@ export const updateCategoryExpandState = (categoryId, isExpanded) => {
 };
 
 let previousFilteredFeeds = [];
-export const filteredFeeds = computed(
+const filteredFeeds = computed(
   [feeds, filter, starredCounts, unreadCounts, settingsState],
   ($feeds, $filter, $starredCounts, $unreadCounts, $settings) => {
     const visibleFeeds = $settings.showHiddenFeeds
@@ -171,7 +170,7 @@ export async function loadFeeds() {
     if (!sameRecord(starredCounts.get(), starred)) starredCounts.set(starred);
     return true;
   } catch (err) {
-    error.set(reportError(err, "feeds.load", "加载订阅源失败"));
+    reportError(err, "feeds.load", "加载订阅源失败");
     return false;
   }
 }

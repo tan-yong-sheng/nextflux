@@ -70,7 +70,6 @@ export default {
     refresh: "刷新",
     markAllRead: "全部标为已读",
     markAboveAsRead: "标记上方为已读",
-    markBelowAsRead: "标记下方为已读",
     markAsRead: "标为已读",
     markAsUnread: "标为未读",
   },
