@@ -51,9 +51,9 @@ uv run --with playwright python3 your_script.py
 
 Use the Chromium binary at `${CHROME_PATH:-$HOME/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome}`.
 The machine's `google-chrome` shim is broken, so pass `executable_path` explicitly rather than
-letting Playwright pick a default. If the cached build is missing, fetch one with
-`uv run --with playwright python3 -c "from playwright.sync_api import sync_playwright; sync_playwright().start().chromium.launch()"`
-or set `CHROME_PATH` to any usable Chromium. Launch with
+letting Playwright pick a default. If the cached build is missing, install one with
+`uv run --with playwright python3 -m playwright install chromium` and point `CHROME_PATH` at the
+installed executable; `CHROME_PATH` may also name any usable Chromium. Launch with
 `--no-sandbox` and a 1440x900 viewport.
 
 Force the `en-US` locale before driving: the UI text is localized (`react-i18next` with
