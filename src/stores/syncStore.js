@@ -1,16 +1,15 @@
 import { atom } from "nanostores";
 import { persistentAtom } from "@nanostores/persistent";
-import {
-  getLastSyncTime,
-  isHistorySyncComplete,
-} from "@/db/storage.js";
+import { getArticleById, getLastSyncTime, isHistorySyncComplete } from "@/db/storage.js";
 import { reportError } from "@/lib/errors.js";
 import { syncService } from "@/services/syncService.js";
 import { settingsState } from "@/stores/settingsStore.js";
 import { feeds, loadFeeds } from "@/stores/feedsStore.js";
 import {
   collectNewArticleNotice,
+  mergeRefreshedNoticeQueue,
   notificationRunEnabled,
+  refreshNoticeStatuses,
 } from "@/domain/notifications/newArticleNotice.js";
 import {
   notificationPermission,
@@ -126,10 +125,38 @@ function sync() {
       void syncPushHiddenFeeds();
     }
     if (runAllowsNotice) {
-      const candidates = mergeNoticeCandidates(
-        pendingNoticeArticles.get(),
-        newArticles,
+      // The queue can carry articles from an earlier failed run, and their
+      // stored status is only a snapshot: the user may have read one since.
+      // Read the current status back before offering them again. An empty
+      // queue costs nothing here.
+      const previousQueued = pendingNoticeArticles.get();
+      const refreshed = await refreshNoticeStatuses(
+        previousQueued,
+        async (id) => (await getArticleById(id))?.status ?? null,
       );
+      // Another tab may have rewritten the queue while the statuses were read
+      // (browsers without Web Locks), so fold the refresh into the queue as it
+      // stands now rather than overwriting it.
+      const latestQueued = pendingNoticeArticles.get();
+      const queued = mergeRefreshedNoticeQueue(
+        latestQueued,
+        previousQueued,
+        refreshed,
+      );
+      // Persist every change, not only removals: a status that flips to
+      // "read" must survive a later run whose status read fails, otherwise
+      // the stale snapshot announces the article again.
+      const changed =
+        queued.length !== latestQueued.length ||
+        queued.some(
+          (article, index) =>
+            article.id !== latestQueued[index]?.id ||
+            article.status !== latestQueued[index]?.status,
+        );
+      if (changed) {
+        pendingNoticeArticles.set(queued);
+      }
+      const candidates = mergeNoticeCandidates(queued, newArticles);
       if (candidates.length) {
         // This sync may have changed feed visibility; refresh before deciding.
         // A failed refresh leaves the queue intact for the next run.

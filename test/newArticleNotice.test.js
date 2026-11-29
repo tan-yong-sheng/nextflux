@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   collectNewArticleNotice,
+  mergeRefreshedNoticeQueue,
   notificationRunEnabled,
+  refreshNoticeStatuses,
 } from "../src/domain/notifications/newArticleNotice.js";
 
 const article = (id, overrides = {}) => ({
@@ -91,4 +93,93 @@ test("announces only after opted-in incremental sync with permission", () => {
     notificationRunEnabled({ ...base, historyComplete: false }),
     false,
   );
+});
+test("refreshes queued articles against the current status", async () => {
+  const queued = [
+    { id: 1, feedId: 1, status: "unread", title: "Article 1" },
+    { id: 2, feedId: 1, status: "unread", title: "Article 2" },
+  ];
+  const statuses = { 1: "unread", 2: "read" };
+  const refreshed = await refreshNoticeStatuses(queued, async (id) =>
+    statuses[String(id)] ?? null,
+  );
+  assert.equal(refreshed.length, 2);
+  assert.equal(refreshed[0].status, "unread");
+  assert.equal(refreshed[1].status, "read");
+});
+
+test("drops a queued article that no longer exists", async () => {
+  const queued = [
+    { id: 1, feedId: 1, status: "unread", title: "Article 1" },
+    { id: 2, feedId: 1, status: "unread", title: "Article 2" },
+  ];
+  const refreshed = await refreshNoticeStatuses(
+    queued,
+    async (id) => (String(id) === "1" ? "unread" : null),
+  );
+  assert.deepEqual(refreshed.map((item) => item.id), [1]);
+});
+
+test("keeps the snapshot when the status read fails", async () => {
+  const queued = [{ id: 1, feedId: 1, status: "unread", title: "Article 1" }];
+  const refreshed = await refreshNoticeStatuses(queued, async () => {
+    throw new Error("storage unavailable");
+  });
+  assert.deepEqual(refreshed, queued);
+});
+
+test("a retried notice does not announce an article the user read", async () => {
+  const queued = [
+    { id: 1, feedId: 1, status: "unread", title: "Article 1" },
+    { id: 2, feedId: 1, status: "unread", title: "Article 2" },
+  ];
+  const statuses = { 1: "read", 2: "unread" };
+  const refreshed = await refreshNoticeStatuses(queued, async (id) =>
+    statuses[String(id)] ?? null,
+  );
+  const notice = collectNewArticleNotice(refreshed, [
+    { id: 1, hide_globally: false },
+  ]);
+  assert.deepEqual(notice, { count: 1, titles: ["Article 2"] });
+});
+
+test("folds a refresh into a queue another tab rewrote meanwhile", () => {
+  const previous = [
+    { id: 1, feedId: 1, status: "unread", title: "Article 1" },
+    { id: 2, feedId: 1, status: "unread", title: "Article 2" },
+  ];
+  const refreshed = [
+    { ...previous[0], status: "read" },
+    previous[1],
+  ];
+  // The other tab queued article 3 and dropped nothing.
+  const latest = [
+    { id: 3, feedId: 1, status: "unread", title: "Article 3" },
+    previous[0],
+    previous[1],
+  ];
+  assert.deepEqual(mergeRefreshedNoticeQueue(latest, previous, refreshed), [
+    latest[0],
+    { ...previous[0], status: "read" },
+    previous[1],
+  ]);
+});
+
+test("a refresh does not resurrect entries another tab cleared", () => {
+  const previous = [{ id: 1, feedId: 1, status: "unread", title: "Article 1" }];
+  const refreshed = [{ ...previous[0], status: "read" }];
+  assert.deepEqual(mergeRefreshedNoticeQueue([], previous, refreshed), []);
+});
+
+test("a refresh removes an article deleted while another tab wrote", () => {
+  const previous = [
+    { id: 1, feedId: 1, status: "unread", title: "Article 1" },
+    { id: 2, feedId: 1, status: "unread", title: "Article 2" },
+  ];
+  const refreshed = [previous[0]];
+  const latest = [previous[0], previous[1], { id: 3, feedId: 1, status: "unread", title: "Article 3" }];
+  assert.deepEqual(mergeRefreshedNoticeQueue(latest, previous, refreshed), [
+    previous[0],
+    latest[2],
+  ]);
 });

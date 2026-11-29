@@ -53,3 +53,54 @@ export function collectNewArticleNotice(
       .map((article) => article.title),
   };
 }
+
+/**
+ * Re-read the status of queued notice articles before they are announced.
+ *
+ * A retry reuses articles queued by an earlier run, and the queued status is
+ * only a snapshot: the user may have read the article since. `getStatus`
+ * resolves the current status for an id, or null when the article is gone. A
+ * failed read keeps the snapshot so a transient storage error cannot silently
+ * drop the notice.
+ */
+export async function refreshNoticeStatuses(articles, getStatus) {
+  const refreshed = [];
+  for (const article of articles ?? []) {
+    let status;
+    try {
+      status = await getStatus(article.id);
+    } catch {
+      status = article.status;
+    }
+    if (status === null || status === undefined) continue;
+    refreshed.push({ ...article, status });
+  }
+  return refreshed;
+}
+
+/**
+ * Fold a refreshed queue into the queue as it stands now.
+ *
+ * `previous` is the snapshot that was refreshed and `refreshed` its result, so
+ * an id missing from `refreshed` was deleted and a status in it is current. The
+ * queue can be rewritten while the status reads are in flight (browsers without
+ * Web Locks run tabs side by side), so the result must not overwrite entries it
+ * never saw: `latest` keeps its order and any entries another tab added, and
+ * only the refreshed statuses and deletions are applied to it.
+ */
+export function mergeRefreshedNoticeQueue(latest, previous, refreshed) {
+  const refreshedStatus = new Map(
+    refreshed.map((article) => [article.id, article.status]),
+  );
+  const gone = new Set(
+    previous
+      .filter((article) => !refreshedStatus.has(article.id))
+      .map((article) => article.id),
+  );
+  return (latest ?? [])
+    .filter((article) => !gone.has(article.id))
+    .map((article) => {
+      const status = refreshedStatus.get(article.id);
+      return status === undefined ? article : { ...article, status };
+    });
+}
