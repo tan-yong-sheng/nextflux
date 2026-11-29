@@ -115,7 +115,9 @@ function showPushNotice(notice) {
     body,
     icon: "/icon-192x192.png",
     badge: "/icon-192x192.png",
-    tag: "nextflux:new-articles",
+    // A test notice must not replace or close a real article notice, so it
+    // gets its own tag.
+    tag: notice.test ? "nextflux:test" : "nextflux:new-articles",
     // A new batch replaces the previous notice and still alerts the reader.
     renotify: true,
     data: { url: notice.url },

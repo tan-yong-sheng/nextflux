@@ -379,6 +379,8 @@ export default {
         "Test sent — check this device for the notification.",
       testNotificationFailed: "The test notification could not be sent.",
       testNotificationNone: "No subscribed devices on the server yet.",
+      testNotificationUnavailable: "Test notifications need the hosted build: this server has no push endpoint.",
+      testNotificationUnregistered: "This device is not registered on the server yet. Turn notifications off and on, then retry.",
       feeds: "FEEDS",
       showHiddenFeeds: "Show hidden feeds",
       defaultExpandCategory: "Expand categories by default",

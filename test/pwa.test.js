@@ -75,18 +75,38 @@ test("push renders test and article notices in the browser language", async () =
     await Promise.all(pending);
   };
 
-  const testShown = [];
-  const pushZh = await makePush("zh-CN", testShown);
-  await firePush(pushZh, {
-    count: 1,
-    titles: [],
-    url: "/",
-    test: true,
-  });
-  assert.equal(testShown.length, 1);
-  assert.equal(testShown[0].title, "测试通知");
-  assert.equal(testShown[0].body, "看到此消息说明通知可以送达此设备。");
-  assert.equal(testShown[0].data.url, "/");
+  for (const [language, [title, body]] of [
+    [
+      "en-US",
+      ["Test notification", "If you can read this, notifications reach this device."],
+    ],
+    ["zh-CN", ["测试通知", "看到此消息说明通知可以送达此设备。"]],
+    [
+      "fr-FR",
+      [
+        "Notification de test",
+        "Si vous voyez ceci, les notifications atteignent cet appareil.",
+      ],
+    ],
+    [
+      "tr-TR",
+      ["Test bildirimi", "Bunu görüyorsanız bildirimler bu cihaza ulaşıyor."],
+    ],
+  ]) {
+    const testShown = [];
+    const pushTest = await makePush(language, testShown);
+    await firePush(pushTest, {
+      count: 1,
+      titles: [],
+      url: "/",
+      test: true,
+    });
+    assert.equal(testShown.length, 1);
+    assert.equal(testShown[0].title, title);
+    assert.equal(testShown[0].body, body);
+    assert.equal(testShown[0].data.url, "/");
+    assert.equal(testShown[0].tag, "nextflux:test");
+  }
 
   const articleShown = [];
   const pushEn = await makePush("en-US", articleShown);
@@ -98,6 +118,7 @@ test("push renders test and article notices in the browser language", async () =
   assert.equal(articleShown.length, 1);
   assert.equal(articleShown[0].title, "2 new articles");
   assert.equal(articleShown[0].body, "First · Second");
+  assert.equal(articleShown[0].tag, "nextflux:new-articles");
 });
 
 test("notification click focuses an existing tab or opens the app", async () => {

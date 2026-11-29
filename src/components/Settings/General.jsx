@@ -80,16 +80,17 @@ export default function General() {
     setTestPushBusy(true);
     const result = await sendTestPush();
     setTestPushBusy(false);
+    const message = {
+      sent: "testNotificationSent",
+      unsubscribed: "testNotificationNone",
+      unavailable: "testNotificationUnavailable",
+      unregistered: "testNotificationUnregistered",
+      unsupported: "notifyUnsupported",
+    }[result];
     if (result === "sent") {
-      toast.success(t("settings.general.testNotificationSent"));
-    } else if (result === "unsubscribed") {
-      toast.error(t("settings.general.testNotificationNone"));
+      toast.success(t(`settings.general.${message}`));
     } else {
-      toast.error(
-        result === "unsupported"
-          ? t("settings.general.notifyUnsupported")
-          : t("settings.general.testNotificationFailed"),
-      );
+      toast.error(t(`settings.general.${message ?? "testNotificationFailed"}`));
     }
   };
   return (

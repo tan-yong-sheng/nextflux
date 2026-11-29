@@ -171,17 +171,37 @@ export async function syncPushHiddenFeeds() {
   }
 }
 
+async function currentEndpoint() {
+  if (activeSubscription) return activeSubscription.endpoint;
+  const registration = await currentRegistration();
+  const subscription = await registration?.pushManager?.getSubscription?.();
+  return subscription?.endpoint ?? null;
+}
+
 /**
  * Ask the server to push a fixed test notice to every subscribed device. A
  * "sent" result proves delivery only; article detection is a separate path.
  */
 export async function sendTestPush() {
   if (!supportsPush()) return "unsupported";
+  // Enabling notifications registers this device in the background, so a test
+  // sent too early would report "no subscribed devices" for a subscription
+  // that is about to exist.
+  await awaitPushRegistration();
+  const endpoint = await currentEndpoint();
   try {
-    const result = await postJson(TEST_PATH, {});
-    if (result.sent > 0) return "sent";
-    return result.devices > 0 ? "failed" : "unsubscribed";
+    const result = await postJson(TEST_PATH, { endpoint });
+    // Only this device's own delivery counts: another phone receiving the
+    // notice says nothing about this one.
+    if (result.delivered === true) return "sent";
+    if (result.devices === 0) return "unsubscribed";
+    // The server knows other devices but not this one, so nothing was sent here.
+    if (result.delivered === null) return "unregistered";
+    return "failed";
   } catch (error) {
+    // A self-hosted build answers with the app shell instead of a result, so
+    // this is an expected answer, not a fault worth logging.
+    if (error.message === "push_endpoint_not_available") return "unavailable";
     reportError(error, "notifications.push.test");
     return "failed";
   }

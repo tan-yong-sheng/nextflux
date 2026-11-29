@@ -15,9 +15,14 @@ export async function onRequestPost({ request, env }) {
   const auth = await requireMinifluxUser(request, env);
   if (!auth.ok) return json({ error: auth.error }, { status: auth.status });
 
+  // The caller names its own subscription so the result can say whether *this*
+  // device was reached; a delivery to another phone proves nothing here.
+  const body = await request.json().catch(() => null);
+  const endpoint = typeof body?.endpoint === "string" ? body.endpoint : null;
+
   const subscriptions = await listSubscriptionsForDelivery(env, auth.user.id);
   if (subscriptions.length === 0) {
-    return json({ ok: true, devices: 0, sent: 0, failed: 0 });
+    return json({ ok: true, devices: 0, sent: 0, failed: 0, pruned: 0, delivered: null });
   }
 
   const results = await Promise.all(
@@ -36,11 +41,18 @@ export async function onRequestPost({ request, env }) {
   const failed = results.filter(({ outcome }) =>
     outcome.startsWith("failed"),
   ).length;
+  // null means this device has no subscription on the server, so the caller
+  // reports that instead of claiming a delivery it cannot see.
+  const own = endpoint
+    ? results.find((result) => result.endpoint === endpoint)
+    : null;
+  const delivered = own ? own.outcome === "sent" : null;
   return json({
     ok: true,
     devices: results.length,
     sent,
     failed,
     pruned: gone.length,
+    delivered,
   });
 }

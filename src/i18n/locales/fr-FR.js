@@ -384,6 +384,10 @@ export default {
         "La notification de test n'a pas pu être envoyée.",
       testNotificationNone:
         "Aucun appareil abonné sur le serveur pour le moment.",
+      testNotificationUnavailable:
+        "Les notifications de test nécessitent la version hébergée : ce serveur n'a pas de point de terminaison push.",
+      testNotificationUnregistered:
+        "Cet appareil n'est pas encore enregistré sur le serveur. Désactivez puis réactivez les notifications, puis réessayez.",
       feeds: "FLUX",
       showHiddenFeeds: "Afficher les flux masqués",
       defaultExpandCategory: "Développer les catégories par défaut",

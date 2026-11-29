@@ -373,6 +373,8 @@ export default {
         "Test gönderildi — bu cihazda bildirimi kontrol edin.",
       testNotificationFailed: "Test bildirimi gönderilemedi.",
       testNotificationNone: "Sunucuda henüz abone cihaz yok.",
+      testNotificationUnavailable: "Test bildirimleri barındırılan sürümü gerektirir: bu sunucuda push uç noktası yok.",
+      testNotificationUnregistered: "Bu cihaz sunucuda henüz kayıtlı değil. Bildirimleri kapatıp yeniden açın ve tekrar deneyin.",
       feeds: "BESLEMELER",
       showHiddenFeeds: "Gizli beslemeleri göster",
       defaultExpandCategory: "Kategorileri varsayılan olarak genişlet",
