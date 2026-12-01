@@ -63,16 +63,24 @@ test("an existing subscription is checked and re-registered before it is trusted
   const branch = adopt.slice(0, adopt.indexOf("return \"subscribed\""));
 
   // A subscription made with a rotated VAPID key is rejected by the push
-  // service, so the key must be compared before the device is marked active.
-  const keyCheck = branch.indexOf("sameKey(");
-  assert.notEqual(keyCheck, -1, "the adopted subscription's key is never checked");
+  // service, so the key must be compared before the device is marked active,
+  // and the comparison must actually refuse: a call whose result is ignored
+  // would still satisfy a bare position check.
+  const keyMismatch = branch.search(
+    /if \(!key \|\| !sameKey\(existing\.options\?\.applicationServerKey, decodeVapidKey\(key\)\)\) \{\s*activeSubscription = null;\s*return "unsupported";/,
+  );
+  assert.notEqual(
+    keyMismatch,
+    -1,
+    "a key mismatch does not fall back to the local notice",
+  );
 
   const register = branch.indexOf("postJson(SUBSCRIBE_PATH");
   const trust = branch.indexOf("activeSubscription = existing;");
   assert.notEqual(register, -1, "the adopted subscription is never registered");
   assert.notEqual(trust, -1, "the adopted subscription is never recorded as active");
   assert.ok(
-    keyCheck < trust,
+    keyMismatch < trust,
     "the adopted subscription is trusted before its key is checked",
   );
   assert.ok(
