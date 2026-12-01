@@ -1,6 +1,7 @@
 import { sessionAccount } from "@/stores/authStore";
 import { reportError } from "@/lib/errors.js";
 import { decodeBase64Url } from "@/domain/push/vapidKey.js";
+import { supportsBackgroundPush } from "@/domain/push/eligibility.js";
 import { hiddenFeedIds as hiddenFeedIdList } from "@/domain/notifications/hiddenFeeds.js";
 import { feeds, loadFeeds } from "@/stores/feedsStore.js";
 import { settingsState } from "@/stores/settingsStore.js";
@@ -22,6 +23,17 @@ export function supportsPush() {
     "PushManager" in window &&
     "Notification" in window
   );
+}
+
+/**
+ * True when background push is offered on this device.
+ *
+ * The browser must support the push APIs, and the app must be one that is
+ * used away from the tab: an installed application, or Android. A plain
+ * desktop browser keeps the in-app notice instead.
+ */
+export function pushEligible() {
+  return supportsPush() && supportsBackgroundPush();
 }
 
 export function hasActivePushSubscription() {
@@ -119,7 +131,7 @@ export function awaitPushRegistration() {
  * subscription is reused and only re-sent to the server.
  */
 export async function subscribeToPush() {
-  if (!supportsPush()) return "unsupported";
+  if (!pushEligible()) return "unsupported";
   if (Notification.permission !== "granted") return "denied";
 
   const registration = await currentRegistration();
@@ -183,7 +195,7 @@ async function currentEndpoint() {
  * "sent" result proves delivery only; article detection is a separate path.
  */
 export async function sendTestPush() {
-  if (!supportsPush()) return "unsupported";
+  if (!pushEligible()) return "unsupported";
   try {
     // Enabling notifications registers this device in the background, so a
     // test sent too early would report "no subscribed devices" for a

@@ -322,7 +322,9 @@ export default {
       sync1hour: "Toutes les heures",
       notifyNewArticles: "Notifications de nouveaux articles",
       notifyNewArticlesDescription:
-        "Afficher une notification système à l'arrivée de nouveaux articles. Nécessite Web Push sur ce déploiement ; sur iPhone et iPad, ajoutez d'abord Nextflux à l'écran d'accueil.",
+        "Afficher une notification système à l'arrivée de nouveaux articles. Sur cet appareil, elle utilise Web Push : l'application doit être installée et le déploiement doit proposer Web Push ; sur iPhone et iPad, ajoutez d'abord Nextflux à l'écran d'accueil.",
+      notifyNewArticlesInAppOnly:
+        "Afficher une notification système à l'arrivée de nouveaux articles. Cet appareil ne reçoit que les notifications dans l'application ; installez l'application ou utilisez-la sur Android pour la livraison en arrière-plan.",
       notifyDisableFailed:
         "Impossible de désactiver les notifications sur le serveur. Réessayez.",
       notifyEnableFailed:

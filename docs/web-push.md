@@ -1,0 +1,97 @@
+# Web Push and notifications
+
+Two different mechanisms are called "notifications" in this app. They have
+different platform and deployment requirements, so they are documented apart.
+
+## 1. In-app system notifications
+
+The app raises a system notification for new articles it discovers during its
+own sync. It needs the browser Notification API and nothing else.
+
+- Supported: every browser with the Notification API (Chromium, Firefox,
+  Safari).
+- Delivery: only while a tab of the app is open and syncing.
+- Deployment: none. This works on a Docker deployment.
+
+This is the default behaviour of the "New article notifications" switch, and it
+is what a plain desktop browser gets.
+
+## 2. Background push
+
+The server pushes an article notice to the device, so it arrives while the app
+is closed. This needs the app's own push backend.
+
+### Client-side platform requirement
+
+Background push is offered only where the app is used away from the tab:
+
+| Environment | Background push |
+|---|---|
+| Installed PWA (desktop, iOS, Android) | yes |
+| Android browser | yes |
+| Plain desktop browser | no, in-app notifications only |
+| iOS Safari tab (not installed) | no |
+
+The reason is not a browser limitation. Desktop browsers do implement Web
+Push, but a desktop reader keeps the tab open, and the in-app notice already
+covers that case. Background push pays for itself where the app is not
+running, which is where the app gets installed.
+
+The check lives in `src/domain/push/eligibility.js`.
+
+### Deployment requirement
+
+The push backend is a set of Cloudflare Pages Functions under `functions/`:
+
+- `functions/api/push/vapid-public-key.js`
+- `functions/api/push/subscribe.js`
+- `functions/api/push/unsubscribe.js`
+- `functions/api/push/test.js`
+- `functions/api/webhook/miniflux.js`
+
+A **Docker deployment has no push backend**. The Docker image serves the static
+build with Caddy and no function runtime, so `/api/push/*` does not exist.
+On such a deployment the client reports the push endpoint as unavailable and
+falls back to in-app notifications. The "Send test notification" button is
+therefore only shown where a push backend can answer.
+
+## Configuration
+
+The push backend needs these Cloudflare secrets and one binding:
+
+| Name | Kind | Purpose |
+|---|---|---|
+| `VAPID_PRIVATE_KEY` | secret | Signs the push requests |
+| `VAPID_PUBLIC_KEY` | secret | Served to the browser by `vapid-public-key.js` |
+| `VAPID_SUBJECT` | secret | The VAPID `sub` claim, usually `mailto:` or an HTTPS URL |
+| `MINIFLUX_WEBHOOK_SECRET` | secret | Authenticates the Miniflux webhook |
+| `MINIFLUX_URL` | secret | Base URL of the Miniflux instance, used to identify the owner |
+| `NEXTFLUX_PUSH` | KV namespace | Stores the device subscriptions |
+
+The VAPID key pair is generated once, for example:
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+The Miniflux webhook posts to:
+
+```
+POST https://<your-deployment>/api/webhook/miniflux
+```
+
+with the shared secret in the `x-miniflux-signature` header. The webhook
+signs the raw request body with HMAC-SHA256; `functions/lib/signature.js`
+verifies it.
+
+Only the admin user of the Miniflux instance may register a device:
+`functions/lib/auth.js` checks the credentials the app already sends against
+`/v1/me` and requires `is_admin`. The webhook then fans out to that user's
+devices only.
+
+## Verifying a deployment
+
+1. Enable "New article notifications" on an installed app or Android device.
+2. Open Settings > General and press "Send test notification".
+3. "Sent" means the device reached the push service. It does not prove the
+   Miniflux webhook is configured; only a real new article does that.
