@@ -19,23 +19,42 @@ const ATTR_MAP = {
   allow: "allow",
   allowfullscreen: "allowFullScreen",
   class: "className",
+  dir: "dir",
   frameborder: "frameBorder",
   height: "height",
+  id: "id",
+  lang: "lang",
   loading: "loading",
   name: "name",
-  referrerpolicy: "referrerPolicy",
+  role: "role",
   sandbox: "sandbox",
   scrolling: "scrolling",
   srcdoc: "srcdoc",
+  tabindex: "tabIndex",
   title: "title",
   width: "width",
 };
 
+// HTML boolean attributes: presence means true. React drops a falsy value, so
+// `allowfullscreen=""` would otherwise lose fullscreen entirely.
+const BOOLEAN_ATTRS = new Set(["allowfullscreen"]);
+
+// aria-*/data-* are safe to forward; every other unmapped attribute (on*,
+// style, srcset, referrerpolicy, ...) stays dropped.
+const SAFE_PASSTHROUGH = /^(?:aria|data)-/;
+
 function mapAttribs(attribs) {
   const mapped = {};
   for (const [key, value] of Object.entries(attribs || {})) {
-    const target = ATTR_MAP[key.toLowerCase()];
-    if (target) mapped[target] = value;
+    const lower = key.toLowerCase();
+    const target = ATTR_MAP[lower];
+    if (target) {
+      mapped[target] = BOOLEAN_ATTRS.has(lower)
+        ? !["false", "0"].includes(String(value).toLowerCase())
+        : value;
+    } else if (SAFE_PASSTHROUGH.test(lower)) {
+      mapped[lower] = value;
+    }
   }
   return mapped;
 }
