@@ -56,9 +56,9 @@ docker run -d --name nextflux -p 3000:3000 --restart unless-stopped electh/nextf
 ### Cloudflare Pages Deployment (with background push)
 
 This is the only deployment that can deliver new-article notifications while the
-app is closed. It needs the Pages Functions in `functions/`, a KV namespace, and
-a few secrets. See [docs/web-push.md](./docs/web-push.md) for the full list and
-the verification steps.
+app is closed. It needs the Pages Functions in `functions/`, its own KV namespace
+(create one and put its IDs in `wrangler.toml`), and a few secrets. See
+[docs/web-push.md](./docs/web-push.md) for the commands and the verification steps.
 
 A Docker deployment has no function runtime, so it serves in-app notifications
 only.

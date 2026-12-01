@@ -117,7 +117,9 @@ Recorded here so the next cleanup does not repeat it:
    `functions/` and so exists only on Cloudflare Pages. A Docker deployment served a
    toggle that led nowhere, and a plain desktop browser was pushed towards a path where
    the feature has no value. The settings copy now states which mode the reader is in,
-   and the gate covers platform and deployment together.
+   and the platform gate is separate from deployment availability: a deployment with no
+   push backend is discovered when a push is attempted, not from the client's platform
+   check.
 3. **Documentation drifted toward describing an upstream that no longer matched.** The
    README named a UI library the app had moved off, and the feature list had drifted from
    the app's actual features. Docs are part of the product; a stale README is a defect a

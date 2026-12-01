@@ -62,5 +62,6 @@ The blocklist is empty, and that is the correct state rather than a gap. A Graph
 of every merged PR showed all 21 were authored by `tan-yong-sheng`, the owner's own
 account, which runs the automated review bots. There was never a third-party
 contribution to judge, so there is no one to block. If a first outside contributor
-appears, that PR is the first the blocklist applies to, and it should be read with the
-same care as any other first contribution.
+appears, that PR is reviewed under these rules like any other; the blocklist stays
+empty until a submitter's conduct meets the criteria above, which needs the ask, the
+close and the reason to have happened first.
