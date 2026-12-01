@@ -322,7 +322,7 @@ export default {
       sync1hour: "Toutes les heures",
       notifyNewArticles: "Notifications de nouveaux articles",
       notifyNewArticlesDescription:
-        "Afficher une notification système à l'arrivée de nouveaux articles. Cet appareil les reçoit aussi en arrière-plan lorsque l'application est fermée ; sur iPhone et iPad, ajoutez d'abord Nextflux à l'écran d'accueil.",
+        "Afficher une notification système à l'arrivée de nouveaux articles. Cet appareil les reçoit aussi en arrière-plan lorsque l'application est fermée : Android le fait sans installation, sur iPhone et iPad ajoutez d'abord Nextflux à l'écran d'accueil.",
       notifyNewArticlesInAppOnly:
         "Afficher une notification système à l'arrivée de nouveaux articles lorsque l'application est ouverte. La livraison en arrière-plan nécessite l'application installée, ou Android, sur un déploiement où Web Push est configuré.",
       notifyDisableFailed:

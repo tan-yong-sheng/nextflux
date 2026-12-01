@@ -1,6 +1,7 @@
 import { sessionAccount } from "@/stores/authStore";
 import { reportError } from "@/lib/errors.js";
 import { decodeBase64Url } from "@/domain/push/vapidKey.js";
+import { subscriptionPlan } from "@/domain/push/subscriptionPlan.js";
 import { supportsBackgroundPush } from "@/domain/push/eligibility.js";
 import { hiddenFeedIds as hiddenFeedIdList } from "@/domain/notifications/hiddenFeeds.js";
 import { feeds, loadFeeds } from "@/stores/feedsStore.js";
@@ -134,13 +135,10 @@ export function awaitPushRegistration() {
  * push plus the local sync notice) and leave the server's hidden-feed record
  * stale. No network call happens here: the sync run refreshes that record.
  */
-async function adoptExistingSubscription() {
-  if (!("serviceWorker" in navigator)) return "unsupported";
+async function existingSubscription() {
+  if (!("serviceWorker" in navigator)) return null;
   const registration = await navigator.serviceWorker.getRegistration();
-  const subscription = await registration?.pushManager?.getSubscription?.();
-  if (!subscription) return "unsupported";
-  activeSubscription = subscription;
-  return "subscribed";
+  return (await registration?.pushManager?.getSubscription?.()) ?? null;
 }
 
 /**
@@ -149,14 +147,25 @@ async function adoptExistingSubscription() {
  * subscription is reused and only re-sent to the server.
  */
 export async function subscribeToPush() {
-  // The gate stops creating a subscription here; it does not revoke one that
-  // already exists. A subscription is per origin, so a browser tab shares the
-  // one an installed copy made - unsubscribing from the tab would silently
-  // kill the installed app's push. Adopt it instead: the server keeps pushing
-  // to it, so the local sync notice must stay quiet and the hidden-feed list
-  // must keep following the reader.
-  if (!pushEligible()) return adoptExistingSubscription();
-  if (Notification.permission !== "granted") return "denied";
+  // The gate stops creating a subscription; it does not revoke one that
+  // already exists. What that means on this device is decided up front, by a
+  // pure function, so no key fetch or subscribe call can happen first.
+  const eligible = pushEligible();
+  // Only an ineligible device can reach the adopt branch, so this lookup is
+  // skipped entirely where a subscription is going to be created anyway.
+  const existing = eligible ? null : await existingSubscription();
+  const plan = subscriptionPlan({
+    eligible,
+    permission:
+      typeof Notification === "undefined" ? "default" : Notification.permission,
+    hasSubscription: Boolean(existing),
+  });
+  if (plan === "unsupported") return "unsupported";
+  if (plan === "denied") return "denied";
+  if (plan === "adopt") {
+    activeSubscription = existing;
+    return "subscribed";
+  }
 
   const registration = await currentRegistration();
   if (!registration) return "unsupported";

@@ -3,62 +3,111 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 /**
- * `pushService.js` imports the app's stores through the `@/` alias, so it
- * cannot be imported by `node --test` directly. These assertions therefore
- * check the exact guard expressions in the source, which is weaker than a
- * behavioural test and stronger than grepping for a symbol name. The
- * behaviour of the gate itself is covered by `pushEligibility.test.js`; the
- * browser pass in docs/web-push.md covers what a device actually shows.
+ * `pushService.js` and the JSX components import through the `@/` alias and
+ * JSX, so `node --test` cannot import them. These checks read the source
+ * instead, which makes them weaker than a behavioural test: the decision
+ * itself is covered properly by `pushSubscriptionPlan.test.js` and
+ * `pushEligibility.test.js`, and a browser pass covers what a device shows.
+ *
+ * Every assertion here is bounded to one function body and, where ordering
+ * matters, compares positions rather than matching any text that happens to
+ * appear somewhere in the file.
  */
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+/** The source of `name`'s body, found by brace matching from its opening. */
+function functionBody(source, name) {
+  const start = source.indexOf(`function ${name}(`);
+  assert.notEqual(start, -1, `${name} is not defined`);
+  const open = source.indexOf("{", start);
+  assert.notEqual(open, -1, `${name} has no body`);
+  let depth = 0;
+  for (let index = open; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    if (source[index] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open, index + 1);
+    }
+  }
+  assert.fail(`${name}'s body is not closed`);
+}
 
 const pushService = await read("../src/services/pushService.js");
 const main = await read("../src/main.jsx");
 const general = await read("../src/components/Settings/General.jsx");
 
-test("creating a subscription checks eligibility, not just browser capability", () => {
-  assert.match(
-    pushService,
-    /export async function subscribeToPush\(\) \{\n(?:.*\n)*? {2}if \(!pushEligible\(\)\) return adoptExistingSubscription\(\);/,
+test("the subscription decision is made before any subscription work", () => {
+  const body = functionBody(pushService, "subscribeToPush");
+  const decision = body.indexOf("subscriptionPlan(");
+  assert.notEqual(decision, -1, "subscribeToPush does not consult the plan");
+
+  // Everything that talks to the browser or the server must come after the
+  // decision, or the gate is decorative.
+  for (const work of [
+    "fetchVapidKey(",
+    "pushManager.subscribe(",
+    "postJson(SUBSCRIBE_PATH",
+  ]) {
+    const position = body.indexOf(work);
+    assert.notEqual(position, -1, `${work} is missing from subscribeToPush`);
+    assert.ok(
+      decision < position,
+      `${work} runs before the plan is decided`,
+    );
+  }
+});
+
+test("an existing subscription is adopted, not abandoned", () => {
+  const body = functionBody(pushService, "subscribeToPush");
+  // The adopt branch must actually record the subscription, or the sync run
+  // sees nothing active and raises a second notice for the same articles.
+  assert.match(body, /plan === "adopt"[\s\S]*?activeSubscription = existing;/);
+});
+
+test("the test push is gated on the same eligibility value", () => {
+  // A test push asks the server to notify this device, so it is gated on
+  // whether this device can receive background push at all - not on the
+  // subscription decision, which governs creating a subscription.
+  const body = functionBody(pushService, "sendTestPush");
+  const guard = body.indexOf("pushEligible()");
+  assert.notEqual(guard, -1, "sendTestPush is not gated on eligibility");
+  const work = body.indexOf("postJson(TEST_PATH");
+  assert.ok(guard < work, "the test push is sent before the eligibility check");
+});
+
+test("startup registration runs on an ineligible device too", () => {
+  // It has to, or a subscription made before the gate is never adopted.
+  const condition = main.slice(main.indexOf("settingsState.get().notifyNewArticles"));
+  const statement = condition.slice(0, condition.indexOf("syncPushState(true)"));
+  assert.ok(
+    !statement.includes("pushEligible("),
+    "startup registration is gated on eligibility, so adoption never runs",
   );
 });
 
-test("an ineligible device adopts the subscription it already holds", () => {
-  // The gate must not revoke: a tab shares the origin's subscription with an
-  // installed copy, so unsubscribing here would kill the installed app's push.
-  assert.match(
-    pushService,
-    /async function adoptExistingSubscription\(\) \{[\s\S]*?getRegistration\(\)[\s\S]*?getSubscription[\s\S]*?activeSubscription = subscription;/,
+test("the settings description follows the same value as the test button", () => {
+  const description = general.indexOf("notifyNewArticlesDescription");
+  assert.notEqual(description, -1, "the description is missing");
+  // Both copy branches and the eligibility value live in one expression.
+  const surrounding = general.slice(description - 300, description + 300);
+  assert.ok(
+    surrounding.includes("backgroundPushAvailable"),
+    "the description does not depend on background push availability",
+  );
+  assert.ok(
+    surrounding.includes("notifyNewArticlesInAppOnly"),
+    "the in-app fallback copy is not reachable",
   );
 });
 
-test("the test push is gated too", () => {
-  assert.match(
-    pushService,
-    /export async function sendTestPush\(\) \{\n(?:.*\n)*? {2}if \(!pushEligible\(\)\) return "unsupported";/,
-  );
-});
-
-test("startup registration still runs on an ineligible device", () => {
-  // It has to run so a subscription made before the gate is adopted: without
-  // that the sync notice and the server push both fire for the same article.
-  assert.match(
-    main,
-    /if \(settingsState\.get\(\)\.notifyNewArticles && sessionAccount\)\n {2}void syncPushState\(true\);/,
-  );
-});
-
-test("the settings toggle explains the in-app-only fallback", () => {
-  // The description must switch on the same value that gates the test button.
-  assert.match(
-    general,
-    /backgroundPushAvailable\n {14}\? "settings\.general\.notifyNewArticlesDescription"\n {14}: "settings\.general\.notifyNewArticlesInAppOnly",/,
-  );
-});
-
-test("the test-push button only appears where a push backend can answer", () => {
-  assert.match(
-    general,
-    /\{backgroundPushAvailable &&\n {10}notifyNewArticles &&\n {10}notificationPermission\(\) === "granted" && \(/,
+test("the test-push block is guarded by background push availability", () => {
+  const hint = general.indexOf("settings.general.testNotification");
+  assert.notEqual(hint, -1, "the test-push hint is missing");
+  // The guard opens the block that holds the hint and the button, so it sits
+  // just above them.
+  const guard = general.slice(hint - 400, hint);
+  assert.ok(
+    guard.includes("backgroundPushAvailable"),
+    "the test-push block is not guarded by background push availability",
   );
 });

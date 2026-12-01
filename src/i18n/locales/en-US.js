@@ -319,7 +319,7 @@ export default {
       sync1hour: "Every hour",
       notifyNewArticles: "New article notifications",
       notifyNewArticlesDescription:
-        "Show a system notification when new articles arrive. This device also gets them in the background while the app is closed; on iPhone and iPad, add Nextflux to the Home Screen first.",
+        "Show a system notification when new articles arrive. This device also gets them in the background while the app is closed: Android does this without installing anything, on iPhone and iPad add Nextflux to the Home Screen first.",
       notifyNewArticlesInAppOnly:
         "Show a system notification when new articles arrive while the app is open. Delivery in the background needs the app installed, or Android, on a deployment with Web Push configured.",
       notifyDisableFailed:
