@@ -153,8 +153,8 @@ export function rankForYou({ articles = [], signals, limit = 50 } = {}) {
     // carries more than MAX_REASONS labels.
     const topicSlots = feedScore > 0 ? MAX_REASONS - 1 : MAX_REASONS;
     if (hits.length && topicSlots > 0) {
-      const top = hits
-        .toSorted((a, b) => topicCounts.get(b) - topicCounts.get(a))
+      const top = [...hits]
+        .sort((a, b) => topicCounts.get(b) - topicCounts.get(a))
         .slice(0, topicSlots);
       for (const term of top) reasons.push({ type: "topic", term });
     }
