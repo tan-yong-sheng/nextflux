@@ -130,18 +130,19 @@ export default function AddFeedModal() {
       if (!type) return;
       let feeds;
       if (searchType === "podcast") {
-        // 调用播客搜索API
+        // iTunes Search API：无需 API key，支持 CORS
         const response = await fetch(
-          `https://api.podcastindex.org/search?term=${encodeURIComponent(searchQuery)}`,
+          `https://itunes.apple.com/search?term=${encodeURIComponent(searchQuery)}&entity=podcast&limit=20`,
         );
         const data = await response.json();
 
-        // 将播客搜索结果转换为feed格式
-        feeds = data.results.map((podcast) => ({
-          url: podcast.feedUrl,
-          title: podcast.collectionName,
-          icon_url: podcast.artworkUrl100,
-        }));
+        feeds = (data.results || [])
+          .filter((podcast) => podcast.feedUrl)
+          .map((podcast) => ({
+            url: podcast.feedUrl,
+            title: podcast.collectionName,
+            icon_url: podcast.artworkUrl100,
+          }));
       } else {
         const url = `${type.prefix}${searchQuery}${type.suffix}`;
         feeds = await minifluxAPI.discoverFeeds(url);

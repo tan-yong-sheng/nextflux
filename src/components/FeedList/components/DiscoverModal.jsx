@@ -139,18 +139,21 @@ export default function DiscoverModal() {
       setSearching(true);
       let feedsResult;
       if (type.id === "podcast") {
+        // iTunes Search API: no API key, CORS-enabled, returns feedUrl directly
         const response = await fetch(
-          `https://api.podcastindex.org/search?term=${encodeURIComponent(searchQuery.trim())}`,
+          `https://itunes.apple.com/search?term=${encodeURIComponent(searchQuery.trim())}&entity=podcast&limit=20`,
         );
         if (!response.ok) {
           throw new Error(`Podcast search failed: ${response.status}`);
         }
         const data = await response.json();
-        feedsResult = (data.results || []).map((podcast) => ({
-          url: podcast.feedUrl,
-          title: podcast.collectionName,
-          icon_url: podcast.artworkUrl100,
-        }));
+        feedsResult = (data.results || [])
+          .filter((podcast) => podcast.feedUrl)
+          .map((podcast) => ({
+            url: podcast.feedUrl,
+            title: podcast.collectionName,
+            icon_url: podcast.artworkUrl100,
+          }));
       } else {
         const query = searchQuery.trim();
         const url = type.prefix
