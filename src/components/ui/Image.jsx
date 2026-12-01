@@ -37,6 +37,7 @@ export const Image = ({
         onLoad?.(event);
       }}
       onError={handleError}
+      decoding="async"
       {...props}
     />
   );

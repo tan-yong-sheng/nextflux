@@ -50,7 +50,8 @@ function ArticleCardCover({ imageUrl }) {
           src={imageUrl}
           onLoad={() => setLoading(false)}
           onError={() => setError(true)}
-          loading="eager"
+          loading="lazy"
+          decoding="async"
           className={cn(
             "object-cover",
             cardImageSize === "large"
