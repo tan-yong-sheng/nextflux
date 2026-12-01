@@ -311,7 +311,7 @@ export default {
       sync1hour: "每 1 小时",
       notifyNewArticles: "新文章通知",
       notifyNewArticlesDescription:
-        "新文章到达时发送系统通知。此设备在应用关闭时也能在后台收到通知。",
+        "新文章到达时发送系统通知。在已配置 Web Push 的部署上，此设备在应用关闭时也能在后台收到通知。",
       notifyNewArticlesInAppOnly:
         "新文章到达时，在应用打开时发送系统通知。后台送达需要已安装应用或 Android，且部署已配置 Web Push；在 iPhone 和 iPad 上，请先将 Nextflux 添加到主屏幕。",
       notifyDisableFailed: "无法在服务器上关闭通知，请重试。",

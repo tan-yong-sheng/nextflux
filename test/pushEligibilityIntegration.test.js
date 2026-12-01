@@ -84,49 +84,43 @@ test("a stale subscription stops suppressing the local notice", () => {
   }
 });
 
-test("the test push checks platform eligibility before it asks the server", () => {
+test("an ineligible device never sends a test push", () => {
   // The check is platform eligibility, not a promise that the deployment has
   // a push backend: a static deployment answers "unavailable" instead.
   const body = functionBody(pushService, "sendTestPush");
+  assert.match(
+    body,
+    /if \(!pushEligible\(\)\) return "unsupported";/,
+    "the platform check does not return before the server is called",
+  );
   const guard = body.indexOf("pushEligible()");
-  assert.notEqual(guard, -1, "sendTestPush is not gated on platform eligibility");
   const work = body.indexOf("postJson(TEST_PATH");
   assert.ok(guard < work, "the test push is sent before the platform check");
 });
 
-test("startup registration runs on an ineligible device too", () => {
-  // It has to, or a subscription made before the gate is never adopted.
-  const condition = main.slice(main.indexOf("settingsState.get().notifyNewArticles"));
-  const statement = condition.slice(0, condition.indexOf("syncPushState(true)"));
-  assert.ok(
-    !statement.includes("pushEligible("),
-    "startup registration is gated on eligibility, so adoption never runs",
+test("startup registration is gated on the setting alone", () => {
+  // It must run on an ineligible device too, or a subscription made before the
+  // gate is never adopted. Matching the whole statement means a restored
+  // `pushEligible()` guard, a changed condition, or a missing call all fail.
+  assert.match(
+    main,
+    /if \(settingsState\.get\(\)\.notifyNewArticles && sessionAccount\)\s*\n\s*void syncPushState\(true\);/,
+    "startup registration changed its condition or dropped the call",
   );
 });
 
-test("the settings description follows the same value as the test button", () => {
-  const description = general.indexOf("notifyNewArticlesDescription");
-  assert.notEqual(description, -1, "the description is missing");
-  // Both copy branches and the eligibility value live in one expression.
-  const surrounding = general.slice(description - 300, description + 300);
-  assert.ok(
-    surrounding.includes("backgroundPushAvailable"),
-    "the description does not depend on background push availability",
-  );
-  assert.ok(
-    surrounding.includes("notifyNewArticlesInAppOnly"),
-    "the in-app fallback copy is not reachable",
+test("the settings copy branches on background push availability", () => {
+  assert.match(
+    general,
+    /backgroundPushAvailable\s*\n\s*\? "settings\.general\.notifyNewArticlesDescription"\s*\n\s*: "settings\.general\.notifyNewArticlesInAppOnly"/,
+    "the description does not choose between the two modes",
   );
 });
 
 test("the test-push block is guarded by background push availability", () => {
-  const hint = general.indexOf("settings.general.testNotification");
-  assert.notEqual(hint, -1, "the test-push hint is missing");
-  // The guard opens the block that holds the hint and the button, so it sits
-  // just above them.
-  const guard = general.slice(hint - 400, hint);
-  assert.ok(
-    guard.includes("backgroundPushAvailable"),
+  assert.match(
+    general,
+    /\{backgroundPushAvailable &&\s*\n\s*notifyNewArticles/,
     "the test-push block is not guarded by background push availability",
   );
 });

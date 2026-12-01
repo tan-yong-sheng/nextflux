@@ -32,6 +32,10 @@ export function supportsPush() {
  * The browser must support the push APIs, and the app must be one that is
  * used away from the tab: an installed application, or Android. A plain
  * desktop browser keeps the in-app notice instead.
+ *
+ * This reads the platform only. Whether this deployment has a push backend at
+ * all is a separate question, answered when the device calls one: a static
+ * deployment serves no `/api/push/*` route.
  */
 export function pushEligible() {
   return supportsPush() && supportsBackgroundPush();
@@ -127,13 +131,12 @@ export function awaitPushRegistration() {
 }
 
 /**
- * Take over a subscription this device already holds.
+ * The subscription this device already holds, if any.
  *
  * A device that subscribed before the gate, or a tab sharing the origin with
- * an installed copy, still receives server pushes. Reporting "unsupported"
- * while a subscription is live would announce every article twice (server
- * push plus the local sync notice) and leave the server's hidden-feed record
- * stale. No network call happens here: the sync run refreshes that record.
+ * an installed copy, still receives server pushes. Passing it to
+ * `subscriptionPlan` is what makes the device adopt it instead of reporting
+ * "unsupported".
  */
 async function existingSubscription() {
   if (!("serviceWorker" in navigator)) return null;
