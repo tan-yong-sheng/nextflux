@@ -41,6 +41,10 @@ export async function cleanupAccountData(account) {
     "syncHistoryComplete:v1",
     "categoryExpanded",
     "pendingNewArticleNotice",
+    // Written by the GitHub backup this release removed. A reader who
+    // configured it still holds a token, and there is no longer any UI that
+    // could clear it, so cleanup has to.
+    "githubBackup:v1",
   ]) {
     remove(accountStorageKey(account, key));
   }
