@@ -85,6 +85,19 @@ The push backend needs these Cloudflare secrets and one binding:
 | `MINIFLUX_URL` | secret | Base URL of the Miniflux instance, used to identify the owner |
 | `NEXTFLUX_PUSH` | KV namespace | Stores the device subscriptions |
 
+`wrangler.toml` ships the namespace IDs of the deployment this repository
+builds. A fork must create its own namespace and put its IDs there, or the
+Pages build fails to bind `NEXTFLUX_PUSH`:
+
+```bash
+npx wrangler kv namespace create NEXTFLUX_PUSH
+npx wrangler kv namespace create NEXTFLUX_PUSH --preview
+```
+
+Each command prints the `id` to paste into `wrangler.toml`: the first into
+`[[kv_namespaces]].id` and the second into `[[kv_namespaces]].preview_id`,
+which is also the `id` of the `[[env.preview.kv_namespaces]]` entry.
+
 The VAPID key pair is generated once, for example:
 
 ```bash
