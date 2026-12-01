@@ -196,7 +196,12 @@ export async function subscribeToPush() {
         hiddenFeedIds: await hiddenFeedIds(),
       });
     } catch (error) {
-      reportError(error, "notifications.push.adopt");
+      // A deployment with no push backend answers with the app shell instead
+      // of a result. That is an expected answer, not a fault worth logging on
+      // every start.
+      if (error?.message !== "push_endpoint_not_available") {
+        reportError(error, "notifications.push.adopt");
+      }
       activeSubscription = null;
       return "unsupported";
     }
