@@ -13,6 +13,33 @@ function isSameOriginSrc(url) {
   }
 }
 
+// Feed HTML uses lowercase attribute names; React only accepts the camelCase
+// spelling and silently drops the rest (frameborder, allowfullscreen, ...).
+const ATTR_MAP = {
+  allow: "allow",
+  allowfullscreen: "allowFullScreen",
+  class: "className",
+  frameborder: "frameBorder",
+  height: "height",
+  loading: "loading",
+  name: "name",
+  referrerpolicy: "referrerPolicy",
+  sandbox: "sandbox",
+  scrolling: "scrolling",
+  srcdoc: "srcdoc",
+  title: "title",
+  width: "width",
+};
+
+function mapAttribs(attribs) {
+  const mapped = {};
+  for (const [key, value] of Object.entries(attribs || {})) {
+    const target = ATTR_MAP[key.toLowerCase()];
+    if (target) mapped[target] = value;
+  }
+  return mapped;
+}
+
 /**
  * 处理文章内容中的iframe，支持特殊平台（如Bilibili）的适配
  * @param {Object} props
@@ -31,8 +58,8 @@ const Iframe = ({ domNode }) => {
 
     // 添加默认的 referrerpolicy
     const attribs = {
-      ...otherAttribs,
-      referrerpolicy: "strict-origin-when-cross-origin",
+      ...mapAttribs(otherAttribs),
+      referrerPolicy: "strict-origin-when-cross-origin",
     };
 
     // 判断是否为 Bilibili iframe

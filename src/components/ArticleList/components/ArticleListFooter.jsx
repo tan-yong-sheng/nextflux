@@ -9,11 +9,13 @@ export default function ArticleListFooter() {
   const { t } = useTranslation();
   const $filter = useStore(filter);
   return (
-    <div className="article-list-footer absolute bottom-0 w-full bg-transparent flex flex-col items-center justify-center pb-4 standalone:pb-safe-or-4">
+    <div className="article-list-footer absolute bottom-0 w-full flex flex-col items-center pb-4 standalone:pb-safe-or-4 pointer-events-none">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background via-background/85 to-transparent" />
       <div
         ref={audioDock.set}
-        className="absolute inset-x-0 bottom-full mb-3"
+        className="absolute inset-x-0 bottom-full mb-3 pointer-events-auto"
       />
+      <div className="pointer-events-auto relative flex items-center justify-center">
       <Tabs
         aria-label="filter"
         value={$filter}
@@ -48,6 +50,7 @@ export default function ArticleListFooter() {
           </TabsList>
         </LiquidGlass>
       </Tabs>
+      </div>
     </div>
   );
 }
