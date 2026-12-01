@@ -55,3 +55,12 @@ In order of preference:
 
 This file does not restrict pushes to the repository. It covers pull requests only.
 Remotes: push to `tan-yong-sheng/nextflux`; `electh/nextflux` is read-only upstream.
+
+## Note on the blocklist
+
+The blocklist is empty, and that is the correct state rather than a gap. A GraphQL sweep
+of every merged PR showed all 21 were authored by `tan-yong-sheng`, the owner's own
+account, which runs the automated review bots. There was never a third-party
+contribution to judge, so there is no one to block. If a first outside contributor
+appears, that PR is the first the blocklist applies to, and it should be read with the
+same care as any other first contribution.

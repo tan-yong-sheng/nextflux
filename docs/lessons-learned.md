@@ -95,5 +95,30 @@ Worth keeping, so a future cleanup does not remove it:
   credentialed Tier 2 browser pass, and states plainly that secrets must never be invented.
 - PR #14 is the model to copy: it takes the review findings from #7 and lands them as a
   focused diff with a written account of what changed and why.
-- The secret-hygiene rules are real: no Miniflux token, VAPID key or GitHub token is
-  committed, logged, or embedded in the client bundle.
+- The secret-hygiene rules are real: no Miniflux token or VAPID key is committed, logged,
+  or embedded in the client bundle. (The GitHub token left with the GitHub backup.)
+
+## What this repo got wrong
+
+Recorded here so the next cleanup does not repeat it:
+
+1. **The GitHub subscription backup was a whole feature kept on borrowed time.** PR #7
+   added it (+2414 lines, 21 files, over the size gate) and it carried 64 review comments,
+   18 of which were still open when it merged. The fixes came later in #14, #18 and #19,
+   and the threads were never closed at the time. The feature was later removed wholesale:
+   the UI, the service, the domain layer, the API client, the config and six test files.
+   The lesson is not "delete GitHub features". It is that a feature whose value the owner
+   does not personally use carries a permanent review, maintenance and secret-handling
+   cost, and removing it later costs more than not adding it. When a feature's only
+   justification is "it is what the upstream has", that is the signal to check whether the
+   value is real before the diff is written.
+2. **The notification toggle was offered on devices and deployments that could not deliver
+   it.** The client checked only for the browser push APIs, while the backend lives in
+   `functions/` and so exists only on Cloudflare Pages. A Docker deployment served a
+   toggle that led nowhere, and a plain desktop browser was pushed towards a path where
+   the feature has no value. The settings copy now states which mode the reader is in,
+   and the gate covers platform and deployment together.
+3. **Documentation drifted toward describing an upstream that no longer matched.** The
+   README named a UI library the app had moved off, and the feature list had drifted from
+   the app's actual features. Docs are part of the product; a stale README is a defect a
+   user finds before a reviewer does.

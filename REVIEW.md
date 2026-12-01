@@ -70,12 +70,21 @@ These are real bugs that reached review. Treat each as a pattern to look for.
 
 6. **Secrets and credentials.** Never hardcode a Miniflux URL or API token. Authenticated flows
    read credentials from the environment or the user at run time and stop to ask when they are
-   absent. Check that no token, VAPID private key, or GitHub token is committed, logged, or
-   embedded in a client bundle.
+   absent. Check that no token or VAPID private key is committed, logged, or
+   embedded in a client bundle. (The GitHub token is gone with the GitHub backup; a PR that
+   reintroduces one reintroduces this item.)
 
 7. **Locales must stay in sync.** Every new `t("...")` key needs an entry in all four locale
    files (`en-US`, `zh-CN`, `fr-FR`, `tr-TR`) under `src/i18n/locales/`. A missing key renders
    the raw key string to the user.
+
+8. **Do not offer a feature the deployment cannot deliver.** The push backend lives in
+   `functions/`, so a Docker deployment has no `/api/push/*` at all. A client that checks only
+   `serviceWorker && PushManager && Notification` will offer a toggle that leads to a 404, and
+   the reader is the one who finds out. The gate must cover both the platform
+   (`src/domain/push/eligibility.js`: installed app or Android) and the deployment
+   (a reachable push backend). Same shape as a "Sign in with Google" button on a build with no
+   OAuth client: the UI has to know what the server can answer.
 
 ## Process failures seen in this repo
 
@@ -98,7 +107,9 @@ failures a reviewer is most likely to wave through because the diff itself looks
    an "unresolved threads" count on a merged PR overstates the live defect count at the
    moment it is read, because fixes can land without the thread being closed. Before
    treating a thread as unfixed, check whether a follow-up PR already landed the change, then
-   resolve the thread. Do not re-fix what #14 already fixed.
+   resolve the thread. Do not re-fix what #14 already fixed. The feature these findings were
+   about was removed wholesale afterwards, so the code is gone; the review discipline
+   (disposition every thread, write down which PR fixed it) is the part that carries over.
 
 2. **Three of the eleven PRs merged by 2026-11-27 exceeded the size gate.** PR #3 (+1199/-68, 20 files),
    PR #7 (+2414/-0, 21 files) and PR #13 (+1007/-19, 14 files) all passed 1000 changed lines.

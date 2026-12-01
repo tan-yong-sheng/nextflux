@@ -9,11 +9,12 @@ A modern RSS reader client for [Miniflux](https://github.com/miniflux/v2) built 
 
 ## ✨ Features
 
-- 🚀 Fast and responsive UI built with HeroUI (Previously NextUI)
+- 🚀 Fast and responsive UI built with [Base UI](https://base-ui.com)
 - 🌐 Connect to your Miniflux server
 - 👥 Save multiple Miniflux accounts and switch between them with separate caches
 - 🔄 Automatic background sync with configurable intervals
 - 📱 Mobile-friendly with PWA support
+- 🔔 New-article notifications, with background delivery on installed apps and Android (see [docs/web-push.md](./docs/web-push.md))
 - 🌙 Light/Dark mode with multiple theme options
 - 🌍 i18n support (English & Chinese & Turkish & French)
 - 👀 Mark as read on scroll
@@ -21,6 +22,7 @@ A modern RSS reader client for [Miniflux](https://github.com/miniflux/v2) built 
     - Custom font settings
     - Image gallery with touch gestures support
     - Save article to 3rd party services
+    - Built-in audio player with progress sync
 - ⌨️ Keyboard shortcuts
 - 📊 Feed management
     - OPML import
@@ -29,6 +31,7 @@ A modern RSS reader client for [Miniflux](https://github.com/miniflux/v2) built 
     - Feed hiding
     - Feed discovery and search
     - Advanced options for feed management
+- 🧭 A "For You" feed that ranks unread articles by your starred topics and reading history
 
 ## 🚀 Deployment
 
@@ -49,6 +52,16 @@ docker run -d --name nextflux -p 3000:3000 --restart unless-stopped electh/nextf
 5. Set build command: `npm run build`
 6. Set build output directory: `dist`
 7. Deploy and access through the Cloudflare-assigned domain
+
+### Cloudflare Pages Deployment (with background push)
+
+This is the only deployment that can deliver new-article notifications while the
+app is closed. It needs the Pages Functions in `functions/`, a KV namespace, and
+a few secrets. See [docs/web-push.md](./docs/web-push.md) for the full list and
+the verification steps.
+
+A Docker deployment has no function runtime, so it serves in-app notifications
+only.
 
 ### Docker Compose Deployment (with Miniflux)
 
