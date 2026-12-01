@@ -68,9 +68,14 @@ The push backend is a set of Cloudflare Pages Functions under `functions/`:
 
 A **Docker deployment has no push backend**. The Docker image serves the static
 build with Caddy and no function runtime, so `/api/push/*` does not exist.
-On such a deployment the client reports the push endpoint as unavailable and
-falls back to in-app notifications. The "Send test notification" button is
-therefore only shown where a push backend can answer.
+
+There is no cheap client-side way to ask whether the endpoint exists, so the
+settings UI cannot know. It shows the switch and the test button based on the
+platform gate alone, and an eligible client on Docker (an installed app or an
+Android browser) will see them. Pressing "Send test notification" there reports
+that push is unavailable on this deployment, and the sync-driven system
+notification keeps working while the app is open. `sendTestPush()` returns
+`unavailable` for exactly this case; it is not an error.
 
 ## Configuration
 

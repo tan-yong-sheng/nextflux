@@ -317,9 +317,9 @@ export default {
       sync1hour: "Her saat",
       notifyNewArticles: "Yeni makale bildirimleri",
       notifyNewArticlesDescription:
-        "Yeni makaleler geldiğinde sistem bildirimi göster. Bu cihazda Web Push kullanılır, bu yüzden uygulamanın kurulu olması ve dağıtımın Web Push desteklemesi gerekir; iPhone ve iPad'de önce Nextflux'i ana ekrana ekleyin.",
+        "Yeni makaleler geldiğinde sistem bildirimi göster. Bu cihaz, uygulama kapalıyken de arka planda bildirim alır; iPhone ve iPad'de önce Nextflux'i ana ekrana ekleyin.",
       notifyNewArticlesInAppOnly:
-        "Yeni makaleler geldiğinde sistem bildirimi göster. Bu cihaz yalnızca uygulama içi bildirimleri alır; arka plan teslimatı için uygulamayı kurun veya Android'de kullanın.",
+        "Yeni makaleler geldiğinde, uygulama açıkken sistem bildirimi göster. Arka plan teslimatı için uygulamanın kurulu olması ya da Android ve Web Push yapılandırılmış bir dağıtım gerekir.",
       notifyDisableFailed: "Bildirimler sunucuda kapatılamadı. Tekrar deneyin.",
       notifyEnableFailed: "Bildirimler sunucuda açılamadı. Tekrar deneyin.",
       notifyDenied:

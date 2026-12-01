@@ -18,7 +18,7 @@ export function isInstalledApp() {
   if (window.navigator?.standalone === true) return true;
   const displayMode = window.matchMedia?.("(display-mode: standalone)");
   if (displayMode?.matches) return true;
-  // iOS Safari reports the installed app through the media feature only.
+  // Chromium browsers can host an installed app in a minimal-ui window.
   const minimalUi = window.matchMedia?.("(display-mode: minimal-ui)");
   return Boolean(minimalUi?.matches);
 }
