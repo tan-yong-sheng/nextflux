@@ -150,6 +150,7 @@ export default {
       toggleCategory: "展开/折叠分类",
     },
     importOPML: "导入 OPML",
+    discover: "发现",
   },
   articleList: {
     emptyPlaceholder: "请选择文章",
@@ -249,6 +250,12 @@ export default {
     searchFeedsPlaceholder: "搜索订阅...",
     toggleItem: "切换条目",
     open: "打开",
+  },
+  discover: {
+    subscribe: "订阅",
+    mySubscriptions: "我的订阅",
+    searchHint: "按 URL、YouTube 频道、Reddit 社区、播客或 Mastodon 账号搜索订阅。",
+    searchResults: "结果",
   },
   auth: {
     logoutFailed: "无法退出：登录信息未能移除，请检查浏览器存储权限后重试。",

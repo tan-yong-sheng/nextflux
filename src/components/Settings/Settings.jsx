@@ -9,8 +9,8 @@ import {
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
-import { settingsModalOpen } from "@/stores/modalStore.js";
+import { useEffect, useState } from "react";
+import { settingsModalOpen, settingsTab } from "@/stores/modalStore.js";
 import { useStore } from "@nanostores/react";
 import General from "@/components/Settings/General.jsx";
 import Appearance from "@/components/Settings/Appearance.jsx";
@@ -166,8 +166,17 @@ function ContentArea({ activeTab, showTitle = false, className }) {
 // 移动端设置界面 - 使用 Drawer
 function MobileSettings() {
   const isOpen = useStore(settingsModalOpen);
+  const deepLinkedTab = useStore(settingsTab);
   const [activeTab, setActiveTab] = useState(null);
   const { t } = useTranslation();
+
+  // Deep link: ?settings=tab opens directly on that tab
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(deepLinkedTab === "general" ? null : deepLinkedTab);
+    }
+  }, [isOpen, deepLinkedTab]);
+
   const handleSelectMenu = (id) => {
     setActiveTab(id);
   };
@@ -178,6 +187,7 @@ function MobileSettings() {
     settingsModalOpen.set(value);
     if (!value) {
       setActiveTab(null);
+      settingsTab.set("general");
     }
   };
 
@@ -239,12 +249,22 @@ function MobileSettings() {
 // 桌面端设置界面 - 使用 Modal
 function DesktopSettings() {
   const isOpen = useStore(settingsModalOpen);
+  const deepLinkedTab = useStore(settingsTab);
   const [activeTab, setActiveTab] = useState("general");
   const { t } = useTranslation();
+
+  // Deep link: ?settings=tab opens directly on that tab
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(deepLinkedTab || "general");
+    }
+  }, [isOpen, deepLinkedTab]);
+
   const handleClose = (value) => {
     settingsModalOpen.set(value);
     if (!value) {
       setActiveTab("general");
+      settingsTab.set("general");
     }
   };
   return (

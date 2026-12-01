@@ -65,6 +65,10 @@ export const router = createBrowserRouter(
           path: "foryou/article/:articleId",
           element: <ForYouList />,
         },
+        {
+          path: "settings",
+          element: <ArticleList />,
+        },
       ],
     },
   ],

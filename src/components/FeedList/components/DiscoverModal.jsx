@@ -1,0 +1,429 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useStore } from "@nanostores/react";
+import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { Compass, Search, Rss, Loader2, Plus, Check } from "lucide-react";
+import {
+  SiYoutube,
+  SiReddit,
+  SiMastodon,
+} from "@icons-pack/react-simple-icons";
+import { Podcast } from "lucide-react";
+import GlassYellow from "@/assets/glass-yellow.svg";
+import CustomModal from "@/components/ui/CustomModal.jsx";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { ScrollArea } from "@/components/ui/scroll-area.jsx";
+import FeedIcon from "@/components/ui/FeedIcon";
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+} from "@/components/ui/select";
+import {
+  discoverModalOpen,
+} from "@/stores/modalStore";
+import { categories, feeds } from "@/stores/feedsStore";
+import minifluxAPI from "@/api/miniflux";
+import { forceSync } from "@/stores/syncStore";
+import { reportError } from "@/lib/errors.js";
+
+const supportedTypes = [
+  {
+    id: "feed",
+    label: "feed.feed",
+    prefix: "",
+    suffix: "",
+    rewrite_rules: "",
+    icon: <Rss strokeWidth={3} className="size-4 text-[#FFA500]" />,
+    placeholder: "https://www.example.com",
+  },
+  {
+    id: "youtube",
+    label: "feed.youtubeChannel",
+    prefix: "https://www.youtube.com/@",
+    suffix: "",
+    rewrite_rules: "",
+    icon: <SiYoutube className="size-4 text-[#FF0000]" />,
+    placeholder: "feed.youtubeChannelPlaceholder",
+  },
+  {
+    id: "reddit",
+    label: "feed.reddit",
+    prefix: "https://www.reddit.com/r/",
+    suffix: "/top.rss",
+    rewrite_rules: "remove_tables",
+    icon: <SiReddit className="size-4 text-[#FF4500]" />,
+    placeholder: "feed.redditPlaceholder",
+  },
+  {
+    id: "podcast",
+    label: "feed.podcast",
+    prefix: "",
+    suffix: "",
+    rewrite_rules: "",
+    icon: <Podcast className="size-4 text-[#9933CC]" />,
+    placeholder: "feed.podcastPlaceholder",
+  },
+  {
+    id: "mastodon",
+    label: "feed.mastodon",
+    prefix: "",
+    suffix: "",
+    rewrite_rules: "",
+    icon: <SiMastodon className="size-4 text-[#6364FF]" />,
+    placeholder: "feed.mastodonPlaceholder",
+  },
+  {
+    id: "glass",
+    label: "feed.glass",
+    prefix: "",
+    suffix: "",
+    rewrite_rules: "",
+    icon: <img src={GlassYellow} className="size-4" alt="glass" />,
+    placeholder: "feed.glassPlaceholder",
+  },
+];
+
+export default function DiscoverModal() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const $discoverModalOpen = useStore(discoverModalOpen);
+  const $categories = useStore(categories);
+  const $feeds = useStore(feeds);
+
+  const [searchType, setSearchType] = useState("feed");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isComposing, setIsComposing] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [results, setResults] = useState([]);
+  const [subscribingUrl, setSubscribingUrl] = useState(null);
+  const [subscribeCategoryId, setSubscribeCategoryId] = useState("");
+  const searchInputRef = useRef(null);
+
+  const currentType = useMemo(
+    () => supportedTypes.find((type) => type.id === searchType),
+    [searchType],
+  );
+
+  // Reset state when modal closes
+  useEffect(() => {
+    if (!$discoverModalOpen) {
+      setResults([]);
+      setSearchQuery("");
+      setSubscribeCategoryId("");
+      setSubscribingUrl(null);
+    }
+  }, [$discoverModalOpen]);
+
+  // Focus search input when modal opens
+  useEffect(() => {
+    if ($discoverModalOpen) {
+      setTimeout(() => searchInputRef.current?.focus(), 100);
+    }
+  }, [$discoverModalOpen]);
+
+  const handleSearch = async () => {
+    if (!searchQuery.trim() || isComposing) return;
+    const type = currentType;
+    if (!type) return;
+    try {
+      setSearching(true);
+      let feedsResult;
+      if (type.id === "podcast") {
+        const response = await fetch(
+          `https://api.podcastindex.org/search?term=${encodeURIComponent(searchQuery.trim())}`,
+        );
+        const data = await response.json();
+        feedsResult = (data.feeds || []).map((feed) => ({
+          url: feed.url,
+          title: feed.title || feed.collectionName,
+          icon_url: feed.artworkUrl100,
+        }));
+      } else {
+        const query = searchQuery.trim();
+        const url = type.prefix
+          ? type.prefix + query + type.suffix
+          : // A bare domain needs a scheme or Miniflux rejects it
+            (/^https?:\/\//i.test(query) ? query : `https://${query}`);
+        feedsResult = await minifluxAPI.discoverFeeds(url);
+      }
+      setResults(Array.isArray(feedsResult) ? feedsResult : []);
+    } catch (error) {
+      reportError(error, "discover.search");
+      toast.error(t("common.error"));
+      setResults([]);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const handleSelectResult = (item) => {
+    setSubscribingUrl(item.url);
+    setSubscribeCategoryId("");
+  };
+
+  const handleSubscribe = async () => {
+    if (!subscribingUrl) return;
+    try {
+      setSearching(true);
+      const type = currentType;
+      const response = await minifluxAPI.createFeed(
+        subscribingUrl,
+        subscribeCategoryId === "" ? null : Number(subscribeCategoryId),
+        {
+          rewrite_rules: type?.rewrite_rules || "",
+        },
+      );
+      await forceSync();
+      toast.success(t("common.success"));
+      setSubscribingUrl(null);
+      setResults((prev) =>
+        prev.filter((item) => item.url !== subscribingUrl),
+      );
+      if (response?.feed_id) {
+        navigate(`/feed/${response.feed_id}`);
+      }
+    } catch (error) {
+      reportError(error, "discover.subscribe");
+      toast.error(t("common.error"));
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  // 已订阅的 feeds（按 category 分组展示）
+  const subscribedFeeds = useMemo(() => {
+    return $feeds.map((feed) => ({
+      ...feed,
+      categoryTitle:
+        $categories.find((c) => c.id === feed.category_id)?.title || null,
+    }));
+  }, [$feeds, $categories]);
+
+  return (
+    <CustomModal
+      open={$discoverModalOpen}
+      onOpenChange={(open) => discoverModalOpen.set(open)}
+      title={
+        <span className="flex items-center gap-2">
+          <Compass className="size-4 text-muted-foreground" />
+          {t("sidebar.discover")}
+        </span>
+      }
+      wide
+    >
+      <div className="flex flex-col gap-4 px-4 pb-4">
+        {/* Search bar */}
+        <div className="flex items-center gap-2">
+          <div className="flex flex-1 items-center gap-2 rounded-lg border bg-background px-3 py-2">
+            <Search className="size-4 shrink-0 text-muted-foreground" />
+            <Input
+              ref={searchInputRef}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !isComposing) {
+                  e.preventDefault();
+                  handleSearch();
+                }
+              }}
+              onCompositionStart={() => setIsComposing(true)}
+              onCompositionEnd={() => setIsComposing(false)}
+              placeholder={t(currentType.placeholder)}
+              className="h-auto flex-1 border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
+            />
+            {searching && <Loader2 className="size-4 animate-spin" />}
+          </div>
+          <Select value={searchType} onValueChange={setSearchType}>
+            <SelectTrigger className="w-auto shrink-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent variant="glass">
+              <SelectGroup>
+                {supportedTypes.map((type) => (
+                  <SelectItem key={type.id} value={type.id}>
+                    <span className="flex items-center gap-2">
+                      {type.icon}
+                      {t(type.label)}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Button
+            onClick={handleSearch}
+            disabled={!searchQuery.trim() || searching}
+            size="sm"
+          >
+            {t("common.search")}
+          </Button>
+        </div>
+
+        {/* Search results */}
+        {results.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <div className="text-xs font-medium text-muted-foreground">
+              {t("discover.searchResults")}
+            </div>
+            <ScrollArea
+              className="max-h-72 rounded-xl border bg-background/50"
+              viewportClassName="overscroll-contain"
+            >
+              <div className="flex flex-col gap-1 p-2">
+                {results.map((item) => (
+                  <div
+                    key={item.url}
+                    className="flex items-center gap-3 rounded-lg p-2 hover:bg-muted/50"
+                  >
+                    <FeedIcon feedId={null} url={item.url} />
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-medium">
+                        {item.title || item.url}
+                      </span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {item.url}
+                      </span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleSelectResult(item)}
+                      disabled={subscribingUrl === item.url}
+                    >
+                      <Plus className="size-3.5" />
+                      {t("discover.subscribe", { defaultValue: "Subscribe" })}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
+          </div>
+        )}
+
+        {/* Subscribe confirmation */}
+        {subscribingUrl && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary/5 p-3">
+            <div className="flex min-w-0 flex-1 basis-full flex-col">
+              <span className="truncate text-sm font-medium">
+                {results.find((r) => r.url === subscribingUrl)?.title ||
+                  subscribingUrl}
+              </span>
+              <span className="truncate text-xs text-muted-foreground">
+                {subscribingUrl}
+              </span>
+            </div>
+            <Select
+              value={
+                subscribeCategoryId === "" ? null : Number(subscribeCategoryId)
+              }
+              items={[
+                {
+                  value: null,
+                  label: t("feed.feedCategoryPlaceholder"),
+                },
+                ...$categories.map((cat) => ({
+                  value: cat.id,
+                  label: cat.title,
+                })),
+              ]}
+              onValueChange={(value) =>
+                setSubscribeCategoryId(value == null ? "" : String(value))
+              }
+            >
+              <SelectTrigger className="w-full sm:w-40">
+                <SelectValue
+                  placeholder={t("feed.feedCategoryPlaceholder")}
+                />
+              </SelectTrigger>
+              <SelectContent variant="glass">
+                <SelectGroup>
+                  {$categories.map((cat) => (
+                    <SelectItem key={cat.id} value={cat.id}>
+                      {cat.title}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Button
+              size="sm"
+              onClick={handleSubscribe}
+              disabled={searching}
+            >
+              {searching ? (
+                <Spinner className="size-3.5" />
+              ) : (
+                <Check className="size-3.5" />
+              )}
+              {t("discover.subscribe", { defaultValue: "Subscribe" })}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setSubscribingUrl(null)}
+            >
+              {t("common.back")}
+            </Button>
+          </div>
+        )}
+
+        {/* Already subscribed feeds */}
+        {subscribedFeeds.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <div className="text-xs font-medium text-muted-foreground">
+              {t("discover.mySubscriptions", {
+                defaultValue: "Your subscriptions",
+              })}
+            </div>
+            <ScrollArea
+              className="max-h-48 rounded-xl border bg-background/50"
+              viewportClassName="overscroll-contain"
+            >
+              <div className="flex flex-col gap-1 p-2">
+                {subscribedFeeds.map((feed) => (
+                  <button
+                    key={feed.id}
+                    onClick={() => navigate(`/feed/${feed.id}`)}
+                    className="flex items-center gap-3 rounded-lg p-2 text-left hover:bg-muted/50"
+                  >
+                    <FeedIcon feedId={feed.id} url={feed.feed_url} />
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-medium">
+                        {feed.title || feed.feed_url}
+                      </span>
+                      {feed.categoryTitle && (
+                        <span className="truncate text-xs text-muted-foreground">
+                          {feed.categoryTitle}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </ScrollArea>
+          </div>
+        )}
+
+        {/* Empty state */}
+        {results.length === 0 && !subscribingUrl && subscribedFeeds.length === 0 && (
+          <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
+            <Compass className="size-8 opacity-50" />
+            <p className="text-sm">
+              {t("discover.searchHint", {
+                defaultValue:
+                  "Search for feeds by URL, YouTube channel, Reddit community, podcast, or Mastodon account.",
+              })}
+            </p>
+          </div>
+        )}
+      </div>
+    </CustomModal>
+  );
+}

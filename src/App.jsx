@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import "./App.css";
 import "m3-ripple/ripple.css";
 import { lazy, Suspense, useEffect } from "react";
@@ -6,9 +6,11 @@ import { SidebarProvider } from "@/components/ui/sidebar.jsx";
 import { authState } from "@/stores/authStore.js";
 import { startAutoSync, stopAutoSync } from "@/stores/syncStore.js";
 import { settingsState } from "@/stores/settingsStore.js";
+import { settingsModalOpen, settingsTab } from "@/stores/modalStore.js";
 import { useStore } from "@nanostores/react";
 import SettingsModal from "@/components/Settings/Settings.jsx";
 import AddFeedModal from "@/components/FeedList/components/AddFeedModal.jsx";
+import DiscoverModal from "@/components/FeedList/components/DiscoverModal.jsx";
 import AddCategoryModal from "@/components/FeedList/components/AddCategoryModal.jsx";
 import { useHotkeys } from "@/hooks/useHotkeys.js";
 import AddAccountModal from "@/components/FeedList/components/AddAccountModal.jsx";
@@ -50,12 +52,24 @@ function AppEffects() {
 }
 
 function App() {
+  const location = useLocation();
+  // 支持深链接打开设置弹窗：/?settings=general 或 /settings?tab=general
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const isSettingsPath = location.pathname === "/settings";
+    const tab = isSettingsPath ? params.get("tab") : params.get("settings");
+    if (tab) {
+      settingsTab.set(tab);
+      settingsModalOpen.set(true);
+    }
+  }, [location.pathname, location.search]);
   return (
     <SidebarProvider className="bg-sidebar">
       <AppEffects />
       <Outlet />
       <SettingsModal />
       <AddFeedModal />
+      <DiscoverModal />
       <AddCategoryModal />
       <LogoutModal />
       <AddAccountModal />
