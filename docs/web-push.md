@@ -53,8 +53,17 @@ other things correct:
 - `syncPushHiddenFeeds()` keeps running, so the server's hidden-feed record
   follows the reader instead of going stale.
 
-Adoption makes no network call. A device with no subscription gets
-`unsupported` and the in-app notice, which is the intended state.
+Adoption re-sends the subscription to `/api/push/subscribe` before trusting it.
+That call is not decoration: the server can have lost the endpoint (a reset
+namespace, a redeploy, or an earlier subscribe that failed), and a device
+that stayed quiet for a push that never arrives is worse than one that shows
+the local notice. If the call fails, the device falls back to `unsupported`
+and keeps the local notice.
+
+A device with no subscription gets `unsupported` and the in-app notice, which
+is the intended state. Both `unsupported` and `denied` clear the remembered
+subscription, so a subscription revoked since the last start cannot keep
+suppressing the local notice.
 
 ### Deployment requirement
 

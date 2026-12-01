@@ -160,9 +160,35 @@ export async function subscribeToPush() {
       typeof Notification === "undefined" ? "default" : Notification.permission,
     hasSubscription: Boolean(existing),
   });
-  if (plan === "unsupported") return "unsupported";
-  if (plan === "denied") return "denied";
+  if (plan === "unsupported") {
+    // Nothing is delivering here. A subscription adopted earlier may have been
+    // revoked since, and leaving it marked active would keep the local notice
+    // suppressed until a reload.
+    activeSubscription = null;
+    return "unsupported";
+  }
+  if (plan === "denied") {
+    // A subscription needs permission, so a denied device holds none: whatever
+    // was active before is gone.
+    activeSubscription = null;
+    return "denied";
+  }
   if (plan === "adopt") {
+    // The subscription can outlive the server's record of it (a reset
+    // namespace, a redeploy, or a subscribe call that failed earlier). Treating
+    // it as delivering without checking would make the sync run stay quiet
+    // while no push ever arrives, so register it again first and fall back to
+    // the local notice if that fails.
+    try {
+      await postJson(SUBSCRIBE_PATH, {
+        ...existing.toJSON(),
+        hiddenFeedIds: await hiddenFeedIds(),
+      });
+    } catch (error) {
+      reportError(error, "notifications.push.adopt");
+      activeSubscription = null;
+      return "unsupported";
+    }
     activeSubscription = existing;
     return "subscribed";
   }

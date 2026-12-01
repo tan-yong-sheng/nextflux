@@ -57,22 +57,41 @@ test("the subscription decision is made before any subscription work", () => {
   }
 });
 
-test("an existing subscription is adopted, not abandoned", () => {
+test("an existing subscription is re-registered before it is trusted", () => {
   const body = functionBody(pushService, "subscribeToPush");
-  // The adopt branch must actually record the subscription, or the sync run
-  // sees nothing active and raises a second notice for the same articles.
-  assert.match(body, /plan === "adopt"[\s\S]*?activeSubscription = existing;/);
+  const adopt = body.slice(body.indexOf('plan === "adopt"'));
+  const branch = adopt.slice(0, adopt.indexOf("return \"subscribed\""));
+  const register = branch.indexOf("postJson(SUBSCRIBE_PATH");
+  const trust = branch.indexOf("activeSubscription = existing;");
+  assert.notEqual(register, -1, "the adopted subscription is never registered");
+  assert.notEqual(trust, -1, "the adopted subscription is never recorded as active");
+  assert.ok(
+    register < trust,
+    "the adopted subscription is trusted before the server knows its endpoint",
+  );
 });
 
-test("the test push is gated on the same eligibility value", () => {
-  // A test push asks the server to notify this device, so it is gated on
-  // whether this device can receive background push at all - not on the
-  // subscription decision, which governs creating a subscription.
+test("a stale subscription stops suppressing the local notice", () => {
+  const body = functionBody(pushService, "subscribeToPush");
+  // Both "nothing is delivering" answers have to clear the record, or the
+  // sync run keeps quiet while no push arrives.
+  for (const answer of ['"unsupported"', '"denied"']) {
+    const branch = body.slice(body.indexOf(`plan === ${answer}`));
+    const clear = branch.indexOf("activeSubscription = null;");
+    const exit = branch.indexOf("return");
+    assert.notEqual(clear, -1, `${answer} leaves a stale activeSubscription`);
+    assert.ok(clear < exit, `${answer} returns before clearing the record`);
+  }
+});
+
+test("the test push checks platform eligibility before it asks the server", () => {
+  // The check is platform eligibility, not a promise that the deployment has
+  // a push backend: a static deployment answers "unavailable" instead.
   const body = functionBody(pushService, "sendTestPush");
   const guard = body.indexOf("pushEligible()");
-  assert.notEqual(guard, -1, "sendTestPush is not gated on eligibility");
+  assert.notEqual(guard, -1, "sendTestPush is not gated on platform eligibility");
   const work = body.indexOf("postJson(TEST_PATH");
-  assert.ok(guard < work, "the test push is sent before the eligibility check");
+  assert.ok(guard < work, "the test push is sent before the platform check");
 });
 
 test("startup registration runs on an ineligible device too", () => {
