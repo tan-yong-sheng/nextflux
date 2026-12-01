@@ -126,12 +126,36 @@ export function awaitPushRegistration() {
 }
 
 /**
+ * Take over a subscription this device already holds.
+ *
+ * A device that subscribed before the gate, or a tab sharing the origin with
+ * an installed copy, still receives server pushes. Reporting "unsupported"
+ * while a subscription is live would announce every article twice (server
+ * push plus the local sync notice) and leave the server's hidden-feed record
+ * stale. No network call happens here: the sync run refreshes that record.
+ */
+async function adoptExistingSubscription() {
+  if (!("serviceWorker" in navigator)) return "unsupported";
+  const registration = await navigator.serviceWorker.getRegistration();
+  const subscription = await registration?.pushManager?.getSubscription?.();
+  if (!subscription) return "unsupported";
+  activeSubscription = subscription;
+  return "subscribed";
+}
+
+/**
  * Subscribe this device and register the endpoint with the app's own server so
  * Miniflux webhooks can reach it. Safe to call on every start: an existing
  * subscription is reused and only re-sent to the server.
  */
 export async function subscribeToPush() {
-  if (!pushEligible()) return "unsupported";
+  // The gate stops creating a subscription here; it does not revoke one that
+  // already exists. A subscription is per origin, so a browser tab shares the
+  // one an installed copy made - unsubscribing from the tab would silently
+  // kill the installed app's push. Adopt it instead: the server keeps pushing
+  // to it, so the local sync notice must stay quiet and the hidden-feed list
+  // must keep following the reader.
+  if (!pushEligible()) return adoptExistingSubscription();
   if (Notification.permission !== "granted") return "denied";
 
   const registration = await currentRegistration();

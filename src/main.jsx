@@ -2,7 +2,7 @@ import "./i18n";
 import PwaUpdates from "@/components/Pwa/PwaUpdates";
 import SessionNotices from "@/components/SessionNotices";
 import { initTheme } from "@/stores/themeStore";
-import { pushEligible, syncPushState } from "@/services/pushService";
+import { syncPushState } from "@/services/pushService";
 import { settingsState } from "@/stores/settingsStore";
 import { sessionAccount } from "@/stores/authStore";
 import { createRoot } from "react-dom/client";
@@ -23,13 +23,10 @@ import {
 initTheme();
 
 // An enabled setting also re-registers this device once an account is signed
-// in, covering key or endpoint changes. Only a device that can take a
-// background push registers one.
-if (
-  settingsState.get().notifyNewArticles &&
-  sessionAccount &&
-  pushEligible()
-)
+// in, covering key or endpoint changes. A device that cannot create a
+// subscription still runs this: it adopts one that already exists, so the
+// local notice stays quiet while the server is the one delivering.
+if (settingsState.get().notifyNewArticles && sessionAccount)
   void syncPushState(true);
 
 createRoot(document.getElementById("root")).render(

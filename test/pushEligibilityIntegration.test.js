@@ -2,42 +2,63 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const pushService = await readFile(
-  new URL("../src/services/pushService.js", import.meta.url),
-  "utf8",
-);
-
 /**
- * The gate must be applied where a subscription is created, not only where the
- * setting is shown. A device that never opens Settings (a returning user with
- * the setting already on) would otherwise still register a push subscription.
+ * `pushService.js` imports the app's stores through the `@/` alias, so it
+ * cannot be imported by `node --test` directly. These assertions therefore
+ * check the exact guard expressions in the source, which is weaker than a
+ * behavioural test and stronger than grepping for a symbol name. The
+ * behaviour of the gate itself is covered by `pushEligibility.test.js`; the
+ * browser pass in docs/web-push.md covers what a device actually shows.
  */
-test("subscribing checks push eligibility, not just browser capability", () => {
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+const pushService = await read("../src/services/pushService.js");
+const main = await read("../src/main.jsx");
+const general = await read("../src/components/Settings/General.jsx");
+
+test("creating a subscription checks eligibility, not just browser capability", () => {
   assert.match(
     pushService,
-    /export async function subscribeToPush\(\) \{\s*if \(!pushEligible\(\)\) return "unsupported";/,
-  );
-  assert.match(
-    pushService,
-    /export async function sendTestPush\(\) \{\s*if \(!pushEligible\(\)\) return "unsupported";/,
+    /export async function subscribeToPush\(\) \{\n(?:.*\n)*? {2}if \(!pushEligible\(\)\) return adoptExistingSubscription\(\);/,
   );
 });
 
-test("the startup registration is gated too", async () => {
-  const main = await readFile(
-    new URL("../src/main.jsx", import.meta.url),
-    "utf8",
+test("an ineligible device adopts the subscription it already holds", () => {
+  // The gate must not revoke: a tab shares the origin's subscription with an
+  // installed copy, so unsubscribing here would kill the installed app's push.
+  assert.match(
+    pushService,
+    /async function adoptExistingSubscription\(\) \{[\s\S]*?getRegistration\(\)[\s\S]*?getSubscription[\s\S]*?activeSubscription = subscription;/,
   );
-  assert.match(main, /pushEligible\(\)/);
 });
 
-test("the settings toggle explains the in-app-only fallback", async () => {
-  const general = await readFile(
-    new URL("../src/components/Settings/General.jsx", import.meta.url),
-    "utf8",
+test("the test push is gated too", () => {
+  assert.match(
+    pushService,
+    /export async function sendTestPush\(\) \{\n(?:.*\n)*? {2}if \(!pushEligible\(\)\) return "unsupported";/,
   );
-  // The description changes, so the reader is told before they turn it on.
-  assert.match(general, /notifyNewArticlesInAppOnly/);
-  // The test-push button only appears where a push backend can answer.
-  assert.match(general, /backgroundPushAvailable &&/);
+});
+
+test("startup registration still runs on an ineligible device", () => {
+  // It has to run so a subscription made before the gate is adopted: without
+  // that the sync notice and the server push both fire for the same article.
+  assert.match(
+    main,
+    /if \(settingsState\.get\(\)\.notifyNewArticles && sessionAccount\)\n {2}void syncPushState\(true\);/,
+  );
+});
+
+test("the settings toggle explains the in-app-only fallback", () => {
+  // The description must switch on the same value that gates the test button.
+  assert.match(
+    general,
+    /backgroundPushAvailable\n {14}\? "settings\.general\.notifyNewArticlesDescription"\n {14}: "settings\.general\.notifyNewArticlesInAppOnly",/,
+  );
+});
+
+test("the test-push button only appears where a push backend can answer", () => {
+  assert.match(
+    general,
+    /\{backgroundPushAvailable &&\n {10}notifyNewArticles &&\n {10}notificationPermission\(\) === "granted" && \(/,
+  );
 });

@@ -39,6 +39,23 @@ running, which is where the app gets installed.
 
 The check lives in `src/domain/push/eligibility.js`.
 
+### The gate does not revoke
+
+An ineligible device that already holds a subscription keeps it. A push
+subscription belongs to the origin, not to a window: a browser tab shares the
+one an installed copy made, so a tab that "cleaned up" on startup would
+silently kill the installed app's push. `subscribeToPush()` therefore adopts an
+existing subscription instead of returning `unsupported`, which also keeps two
+other things correct:
+
+- the sync run stays quiet, so an article is not announced twice (once by the
+  server push, once by the local notice in `syncStore`);
+- `syncPushHiddenFeeds()` keeps running, so the server's hidden-feed record
+  follows the reader instead of going stale.
+
+Adoption makes no network call. A device with no subscription gets
+`unsupported` and the in-app notice, which is the intended state.
+
 ### Deployment requirement
 
 The push backend is a set of Cloudflare Pages Functions under `functions/`:
