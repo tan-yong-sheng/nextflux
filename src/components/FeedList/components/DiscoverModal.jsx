@@ -104,6 +104,8 @@ export default function DiscoverModal() {
   const [results, setResults] = useState([]);
   const [subscribingUrl, setSubscribingUrl] = useState(null);
   const [subscribeCategoryId, setSubscribeCategoryId] = useState("");
+  // 结果所属的搜索类型：订阅时按它取 rewrite_rules，避免切换类型后串用
+  const [resultsTypeId, setResultsTypeId] = useState(null);
   const searchInputRef = useRef(null);
 
   const currentType = useMemo(
@@ -118,6 +120,7 @@ export default function DiscoverModal() {
       setSearchQuery("");
       setSubscribeCategoryId("");
       setSubscribingUrl(null);
+      setResultsTypeId(null);
     }
   }, [$discoverModalOpen]);
 
@@ -139,11 +142,14 @@ export default function DiscoverModal() {
         const response = await fetch(
           `https://api.podcastindex.org/search?term=${encodeURIComponent(searchQuery.trim())}`,
         );
+        if (!response.ok) {
+          throw new Error(`Podcast search failed: ${response.status}`);
+        }
         const data = await response.json();
-        feedsResult = (data.feeds || []).map((feed) => ({
-          url: feed.url,
-          title: feed.title || feed.collectionName,
-          icon_url: feed.artworkUrl100,
+        feedsResult = (data.results || []).map((podcast) => ({
+          url: podcast.feedUrl,
+          title: podcast.collectionName,
+          icon_url: podcast.artworkUrl100,
         }));
       } else {
         const query = searchQuery.trim();
@@ -154,6 +160,7 @@ export default function DiscoverModal() {
         feedsResult = await minifluxAPI.discoverFeeds(url);
       }
       setResults(Array.isArray(feedsResult) ? feedsResult : []);
+      setResultsTypeId(type.id);
     } catch (error) {
       reportError(error, "discover.search");
       toast.error(t("common.error"));
@@ -172,12 +179,12 @@ export default function DiscoverModal() {
     if (!subscribingUrl) return;
     try {
       setSearching(true);
-      const type = currentType;
+      const resultType = supportedTypes.find((t) => t.id === resultsTypeId);
       const response = await minifluxAPI.createFeed(
         subscribingUrl,
         subscribeCategoryId === "" ? null : Number(subscribeCategoryId),
         {
-          rewrite_rules: type?.rewrite_rules || "",
+          rewrite_rules: resultType?.rewrite_rules || "",
         },
       );
       await forceSync();
@@ -187,6 +194,7 @@ export default function DiscoverModal() {
         prev.filter((item) => item.url !== subscribingUrl),
       );
       if (response?.feed_id) {
+        discoverModalOpen.set(false);
         navigate(`/feed/${response.feed_id}`);
       }
     } catch (error) {
@@ -202,7 +210,7 @@ export default function DiscoverModal() {
     return $feeds.map((feed) => ({
       ...feed,
       categoryTitle:
-        $categories.find((c) => c.id === feed.category_id)?.title || null,
+        $categories.find((c) => c.id === feed.categoryId)?.title || null,
     }));
   }, [$feeds, $categories]);
 
@@ -235,12 +243,26 @@ export default function DiscoverModal() {
               }}
               onCompositionStart={() => setIsComposing(true)}
               onCompositionEnd={() => setIsComposing(false)}
-              placeholder={t(currentType.placeholder)}
+              placeholder={
+                currentType.placeholder.startsWith("feed.")
+                  ? t(currentType.placeholder)
+                  : currentType.placeholder
+              }
               className="h-auto flex-1 border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
             />
             {searching && <Loader2 className="size-4 animate-spin" />}
           </div>
-          <Select value={searchType} onValueChange={setSearchType}>
+          <Select
+            value={searchType}
+            onValueChange={(value) => {
+              setSearchType(value);
+              // 切换类型后旧结果不再适用，清掉确认态避免串用 rewrite_rules
+              setResults([]);
+              setResultsTypeId(null);
+              setSubscribingUrl(null);
+              setSubscribeCategoryId("");
+            }}
+          >
             <SelectTrigger className="w-auto shrink-0">
               <SelectValue />
             </SelectTrigger>
@@ -393,10 +415,10 @@ export default function DiscoverModal() {
                     onClick={() => navigate(`/feed/${feed.id}`)}
                     className="flex items-center gap-3 rounded-lg p-2 text-left hover:bg-muted/50"
                   >
-                    <FeedIcon feedId={feed.id} url={feed.feed_url} />
+                    <FeedIcon feedId={feed.id} url={feed.url} />
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sm font-medium">
-                        {feed.title || feed.feed_url}
+                        {feed.title || feed.url}
                       </span>
                       {feed.categoryTitle && (
                         <span className="truncate text-xs text-muted-foreground">

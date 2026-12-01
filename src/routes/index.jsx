@@ -69,6 +69,11 @@ export const router = createBrowserRouter(
           path: "settings",
           element: <ArticleList />,
         },
+        {
+          // settings modal stays open while browsing an article deep link
+          path: "settings/article/:articleId",
+          element: <ArticleList />,
+        },
       ],
     },
   ],
