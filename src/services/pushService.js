@@ -178,10 +178,18 @@ export async function subscribeToPush() {
   }
   if (plan === "adopt") {
     // The subscription can outlive the server's record of it (a reset
-    // namespace, a redeploy, or a subscribe call that failed earlier). Treating
-    // it as delivering without checking would make the sync run stay quiet
-    // while no push ever arrives, so register it again first and fall back to
-    // the local notice if that fails.
+    // namespace, a redeploy, or a subscribe call that failed earlier), and it
+    // can outlive the VAPID key it was made with. Both are checked before the
+    // device is treated as delivering: registering it again refreshes the
+    // server's record, and a key mismatch means pushes would be signed with a
+    // key this subscription does not have, so the local notice is the honest
+    // answer. A stale subscription is left alone - the eligible copy sharing
+    // this origin replaces it on its own sync.
+    const key = await fetchVapidKey();
+    if (!key || !sameKey(existing.options?.applicationServerKey, decodeVapidKey(key))) {
+      activeSubscription = null;
+      return "unsupported";
+    }
     try {
       await postJson(SUBSCRIBE_PATH, {
         ...existing.toJSON(),
@@ -197,7 +205,12 @@ export async function subscribeToPush() {
   }
 
   const registration = await currentRegistration();
-  if (!registration) return "unsupported";
+  if (!registration) {
+    // No service worker means no subscription can exist, so whatever was
+    // active before is gone.
+    activeSubscription = null;
+    return "unsupported";
+  }
 
   const key = await fetchVapidKey();
   let subscription = await registration.pushManager.getSubscription();
@@ -208,7 +221,11 @@ export async function subscribeToPush() {
     subscription = null;
   }
   if (!subscription) {
-    if (!key) return "unconfigured";
+    if (!key) {
+      // The deployment has no VAPID key, so nothing can be delivered.
+      activeSubscription = null;
+      return "unconfigured";
+    }
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: decodeVapidKey(key),

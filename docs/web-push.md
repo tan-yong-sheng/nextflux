@@ -53,17 +53,20 @@ other things correct:
 - `syncPushHiddenFeeds()` keeps running, so the server's hidden-feed record
   follows the reader instead of going stale.
 
-Adoption re-sends the subscription to `/api/push/subscribe` before trusting it.
-That call is not decoration: the server can have lost the endpoint (a reset
-namespace, a redeploy, or an earlier subscribe that failed), and a device
+Adoption re-sends the subscription to `/api/push/subscribe` before trusting it,
+after checking that the VAPID key it was made with is still the one this
+deployment serves. Both checks matter: the server can have lost the endpoint
+(a reset namespace, a redeploy, or an earlier subscribe that failed), and a
+key rotation leaves a subscription the push service will reject. A device
 that stayed quiet for a push that never arrives is worse than one that shows
-the local notice. If the call fails, the device falls back to `unsupported`
-and keeps the local notice.
+the local notice, so either failure falls back to `unsupported` and keeps the
+local notice. The stale subscription is left in place: it belongs to the
+origin, and the eligible copy sharing it replaces it on its own sync.
 
-A device with no subscription gets `unsupported` and the in-app notice, which
-is the intended state. Both `unsupported` and `denied` clear the remembered
-subscription, so a subscription revoked since the last start cannot keep
-suppressing the local notice.
+An ineligible device with no subscription gets `unsupported` and the in-app
+notice, which is the intended state. Every path that answers without a
+delivering subscription clears the remembered one, so a subscription revoked
+since the last start cannot keep suppressing the local notice.
 
 ### Deployment requirement
 

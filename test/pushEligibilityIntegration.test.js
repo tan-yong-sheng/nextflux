@@ -57,14 +57,24 @@ test("the subscription decision is made before any subscription work", () => {
   }
 });
 
-test("an existing subscription is re-registered before it is trusted", () => {
+test("an existing subscription is checked and re-registered before it is trusted", () => {
   const body = functionBody(pushService, "subscribeToPush");
   const adopt = body.slice(body.indexOf('plan === "adopt"'));
   const branch = adopt.slice(0, adopt.indexOf("return \"subscribed\""));
+
+  // A subscription made with a rotated VAPID key is rejected by the push
+  // service, so the key must be compared before the device is marked active.
+  const keyCheck = branch.indexOf("sameKey(");
+  assert.notEqual(keyCheck, -1, "the adopted subscription's key is never checked");
+
   const register = branch.indexOf("postJson(SUBSCRIBE_PATH");
   const trust = branch.indexOf("activeSubscription = existing;");
   assert.notEqual(register, -1, "the adopted subscription is never registered");
   assert.notEqual(trust, -1, "the adopted subscription is never recorded as active");
+  assert.ok(
+    keyCheck < trust,
+    "the adopted subscription is trusted before its key is checked",
+  );
   assert.ok(
     register < trust,
     "the adopted subscription is trusted before the server knows its endpoint",
