@@ -1,18 +1,6 @@
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils.js";
-import { mapIframeAttribs } from "./iframeAttribs.js";
-
-// A same-origin iframe can reach this app's DOM through the sandbox
-// (allow-same-origin + allow-scripts), so never embed one.
-function isSameOriginSrc(url) {
-  try {
-    return (
-      new URL(url, window.location.href).origin === window.location.origin
-    );
-  } catch {
-    return false;
-  }
-}
+import { isEmbeddableIframeSrc, mapIframeAttribs } from "./iframeAttribs.js";
 
 /**
  * 处理文章内容中的iframe，支持特殊平台（如Bilibili）的适配
@@ -20,8 +8,12 @@ function isSameOriginSrc(url) {
  * @param {Object} props.domNode - html-react-parser解析的DOM节点
  * @returns {JSX.Element|null}
  */
+const DEFAULT_SANDBOX =
+  "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
+
 const Iframe = ({ domNode }) => {
   const [isLoading, setIsLoading] = useState(true);
+  const [blocked, setBlocked] = useState(false);
 
   const { iframeProps, finalSrc } = useMemo(() => {
     if (!domNode || domNode.type !== "tag" || domNode.name !== "iframe") {
@@ -54,13 +46,38 @@ const Iframe = ({ domNode }) => {
     // 默认返回原始iframe（带referrerpolicy）
     result ??= { iframeProps: attribs, finalSrc: src };
 
-    if (result.finalSrc && isSameOriginSrc(result.finalSrc)) {
+    if (result.finalSrc && !isEmbeddableIframeSrc(result.finalSrc)) {
       return { iframeProps: null, finalSrc: null };
     }
     return result;
   }, [domNode]);
 
-  if (!iframeProps || !finalSrc) {
+  // React reuses this instance for a different embed (e.g. original vs summary
+  // content), so the load state belongs to the current src: reset it whenever
+  // the src changes.
+  const [shownSrc, setShownSrc] = useState(finalSrc);
+  if (finalSrc !== shownSrc) {
+    setShownSrc(finalSrc);
+    setBlocked(false);
+    setIsLoading(true);
+  }
+
+  // A cross-origin src can still end up on this app's origin: it may answer
+  // with a redirect here, or navigate itself here later. The sandbox grants
+  // allow-same-origin, so such a frame would share this app's origin and could
+  // read parent.document. contentDocument is readable only for a same-origin
+  // frame, and only a real navigation (not the initial about:blank left by a
+  // failed or blocked load) counts as reaching this app.
+  const handleLoad = (event) => {
+    const doc = event.currentTarget.contentDocument;
+    if (doc && doc.URL && doc.URL !== "about:blank") {
+      setBlocked(true);
+      return;
+    }
+    setIsLoading(false);
+  };
+
+  if (!iframeProps || !finalSrc || blocked) {
     return null;
   }
 
@@ -74,19 +91,21 @@ const Iframe = ({ domNode }) => {
       <iframe
         src={finalSrc}
         {...iframeProps}
-        // Remote embeds are untrusted: no same-origin access to us (a
-        // same-origin feed URL could otherwise reach this app's DOM through
-        // allow-same-origin + allow-scripts and drop the sandbox), no
-        // top-navigation, no downloads. Scripts/popups/fullscreen stay so
-        // players work (Bilibili requests allowFullScreen).
-        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-fullscreen"
+        // Remote embeds stay sandboxed, but a player needs to reach its own
+        // origin (YouTube keeps its session and playback state in storage).
+        // allow-same-origin is safe because isEmbeddableIframeSrc() rejects
+        // same-origin and non-http(s) frames, and handleLoad drops any embed
+        // that redirects onto this app's origin. `allow-fullscreen` is not a
+        // real sandbox token; fullscreen comes from the allowFullScreen
+        // attribute.
+        sandbox={DEFAULT_SANDBOX}
         className={cn(
           "w-full border-0",
           isLoading ? "opacity-0" : "opacity-100",
           "transition-opacity duration-300",
           iframeProps.className,
         )}
-        onLoad={() => setIsLoading(false)}
+        onLoad={handleLoad}
       />
     </div>
   );
