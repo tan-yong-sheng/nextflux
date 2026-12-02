@@ -34,8 +34,11 @@ export default function AISummary({ articleId }) {
     }
   }, [state?.loading, state?.summary]);
 
-  // 逐字追赶定时器，只随 articleId 重建
+  // 逐字追赶定时器：只有还有字符待显示时才运行，空闲时不占用主线程
+  const summaryLength = state?.summary?.length ?? 0;
+  const needsCatchUp = Boolean(state) && displayedText.length < summaryLength;
   useEffect(() => {
+    if (!needsCatchUp) return undefined;
     const timer = setInterval(() => {
       const s = stateRef.current;
       if (!s) return;
@@ -47,7 +50,7 @@ export default function AISummary({ articleId }) {
       });
     }, TICK_MS);
     return () => clearInterval(timer);
-  }, [articleId]);
+  }, [articleId, needsCatchUp]);
   if (!state) return null;
   const isTyping =
     state.loading || displayedText.length < (state.summary?.length ?? 0);

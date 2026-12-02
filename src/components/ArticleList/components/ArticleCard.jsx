@@ -26,7 +26,7 @@ import { settingsState } from "@/stores/settingsStore";
 import { feeds } from "@/stores/feedsStore";
 import FeedIcon from "@/components/ui/FeedIcon.jsx";
 import { useTranslation } from "react-i18next";
-export default function ArticleCard({ article }) {
+export default function ArticleCard({ article, priority = false }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { articleId } = useParams();
@@ -200,11 +200,17 @@ export default function ArticleCard({ article }) {
                         </span>
                       )}
                       {cardImageSize === "large" && (
-                        <ArticleCardCover imageUrl={imageUrl} />
+                        <ArticleCardCover
+                          imageUrl={imageUrl}
+                          priority={priority}
+                        />
                       )}
                     </div>
                     {cardImageSize === "small" && (
-                      <ArticleCardCover imageUrl={imageUrl} />
+                      <ArticleCardCover
+                        imageUrl={imageUrl}
+                        priority={priority}
+                      />
                     )}
                   </div>
                 </div>

@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import ArticleLoading from "./ArticleLoading.jsx";
-import AISummary from "./AISummary.jsx";
 
 const ArticleContent = lazy(() => import("./ArticleContent.jsx"));
+// AISummary renders nothing until a summary exists, so it can stay out of the
+// initial payload together with border-beam.
+const AISummary = lazy(() => import("./AISummary.jsx"));
 
 export default function ArticleBody(props) {
   const [ready, setReady] = useState(false);
@@ -21,7 +23,9 @@ export default function ArticleBody(props) {
     <Suspense fallback={<ArticleLoading />}>
       {ready ? (
         <>
-          <AISummary articleId={props.article.id} />
+          <Suspense fallback={null}>
+            <AISummary articleId={props.article.id} />
+          </Suspense>
           <ArticleContent {...props} />
         </>
       ) : (

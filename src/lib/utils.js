@@ -6,6 +6,19 @@ export function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
+// 同一篇文章的内容在多张卡片、多次渲染之间不变，
+// 按内容缓存解析结果，避免重复 sanitize + DOMParser。
+const firstImageCache = new Map();
+const FIRST_IMAGE_CACHE_LIMIT = 200;
+
+function cacheFirstImage(content, image) {
+  if (firstImageCache.size >= FIRST_IMAGE_CACHE_LIMIT) {
+    firstImageCache.delete(firstImageCache.keys().next().value);
+  }
+  firstImageCache.set(content, image);
+  return image;
+}
+
 export function extractFirstImage(article) {
   if (!article?.content) return null;
 
@@ -19,17 +32,23 @@ export function extractFirstImage(article) {
     }
   }
 
+  const content = article.content;
+  if (firstImageCache.has(content)) return firstImageCache.get(content);
+
+  // 没有 <img> 的内容不需要付出解析代价
+  if (!/<img/i.test(content)) return cacheFirstImage(content, null);
+
   // 如果附件中没有图片，则从内容中查找
   // Feed HTML is untrusted, so it is sanitized before it is parsed.
   // DOMParser keeps scripts inert; it does not stop the browser from
   // requesting images it finds, so this is not a network-free boundary.
   const doc = new DOMParser().parseFromString(
-    sanitizeArticleHtml(article.content),
+    sanitizeArticleHtml(content),
     "text/html",
   );
 
   const img = doc.querySelector("img");
-  return img ? img.src : null;
+  return cacheFirstImage(content, img ? img.src : null);
 }
 
 export function getFontSizeClass(fontSize) {

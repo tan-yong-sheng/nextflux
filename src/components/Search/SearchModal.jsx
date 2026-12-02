@@ -31,7 +31,7 @@ import { useTranslation } from "react-i18next";
 import { reportError } from "@/lib/errors.js";
 import { filter } from "@/stores/articlesStore.js";
 import { handleMarkStatus } from "@/handlers/articleHandlers";
-import { debounce } from "lodash";
+import { debounce } from "@/lib/debounce.js";
 import { ScrollArea } from "@/components/ui/scroll-area.jsx";
 export default function SearchModal() {
   const { t } = useTranslation();
@@ -79,16 +79,13 @@ export default function SearchModal() {
         }
       },
       500,
-      {
-        leading: false,
-        trailing: true,
-      },
     );
     if (!isComposing) {
       handleSearch();
     }
     return () => {
       ignore = true;
+      handleSearch.cancel();
     };
   }, [keyword, searchType, showHiddenFeeds, isComposing]);
 

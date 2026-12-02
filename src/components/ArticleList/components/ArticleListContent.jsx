@@ -19,9 +19,9 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils.js";
 import { useReducedMotion } from "@/hooks/useReducedMotion.js";
 import { ScrollArea } from "@/components/ui/scroll-area.jsx";
-const ArticleItem = memo(({ article, isLast }) => (
+const ArticleItem = memo(({ article, isLast, priority }) => (
   <div className="mx-auto w-full max-w-[560px] px-2">
-    <ArticleCard article={article} />
+    <ArticleCard article={article} priority={priority} />
     {!isLast && <div className="h-4" />}
   </div>
 ));
@@ -134,6 +134,7 @@ export default function ArticleListContent({
                   key={article.id}
                   article={article}
                   isLast={index === articles.length - 1}
+                  priority={index === 0}
                 />
               )}
             />

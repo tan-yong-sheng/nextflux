@@ -1,37 +1,95 @@
 import { Outlet, useLocation } from "react-router-dom";
 import "./App.css";
 import "m3-ripple/ripple.css";
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar.jsx";
 import { authState } from "@/stores/authStore.js";
 import { startAutoSync, stopAutoSync } from "@/stores/syncStore.js";
 import { settingsState } from "@/stores/settingsStore.js";
 import {
+  addAccountModalOpen,
+  addCategoryModalOpen,
+  addFeedModalOpen,
+  discoverModalOpen,
+  editFeedModalOpen,
+  logoutModalOpen,
+  renameModalOpen,
+  searchDialogOpen,
   settingsModalOpen,
   settingsRequestedTab,
   settingsRequestSeq,
   settingsTab,
+  unsubscribeModalOpen,
 } from "@/stores/modalStore.js";
 import { useStore } from "@nanostores/react";
 import { resolveSettingsDeepLink } from "@/lib/settingsDeepLink.js";
-import SettingsModal from "@/components/Settings/Settings.jsx";
-import AddFeedModal from "@/components/FeedList/components/AddFeedModal.jsx";
-import DiscoverModal from "@/components/FeedList/components/DiscoverModal.jsx";
-import AddCategoryModal from "@/components/FeedList/components/AddCategoryModal.jsx";
 import { useHotkeys } from "@/hooks/useHotkeys.js";
-import AddAccountModal from "@/components/FeedList/components/AddAccountModal.jsx";
-import LogoutModal from "@/components/FeedList/components/LogoutModal.jsx";
-import RenameModal from "@/components/ArticleList/components/RenameModal.jsx";
-import UnsubscribeModal from "@/components/ArticleList/components/UnsubscribeModal.jsx";
-import EditFeedModal from "@/components/ArticleList/components/EditFeedModal.jsx";
 import { checkIntegrations } from "@/stores/basicInfoStore.js";
-import SearchModal from "@/components/Search/SearchModal.jsx";
 import { useZoom } from "@/hooks/useZoom.js";
 import { useFontLoader } from "@/hooks/useFontLoader.js";
 import { useApplyReducedMotionPreference } from "@/hooks/useReducedMotion.js";
 
 const GlobalAudioPlayer = lazy(
   () => import("@/components/GlobalAudio/GlobalAudioPlayer.jsx"),
+);
+
+// 弹窗只在第一次打开时才需要代码：挂载前先取好模块，打开时不再等待。
+// Save-Data 用户不做预取，只在实际打开时下载。
+function lazyModal(load) {
+  const Component = lazy(load);
+  return function LazyModal({ gate }) {
+    const open = useStore(gate);
+    const [mounted, setMounted] = useState(false);
+    useEffect(() => {
+      if (open) setMounted(true);
+    }, [open]);
+    useEffect(() => {
+      if (mounted || navigator.connection?.saveData) return undefined;
+      if (typeof requestIdleCallback === "function") {
+        const idle = requestIdleCallback(() => load(), { timeout: 3000 });
+        return () => cancelIdleCallback(idle);
+      }
+      const timer = setTimeout(() => load(), 3000);
+      return () => clearTimeout(timer);
+    }, [mounted]);
+    if (!open && !mounted) return null;
+    return (
+      <Suspense fallback={null}>
+        <Component />
+      </Suspense>
+    );
+  };
+}
+
+const SettingsModal = lazyModal(
+  () => import("@/components/Settings/Settings.jsx"),
+);
+const AddFeedModal = lazyModal(
+  () => import("@/components/FeedList/components/AddFeedModal.jsx"),
+);
+const DiscoverModal = lazyModal(
+  () => import("@/components/FeedList/components/DiscoverModal.jsx"),
+);
+const AddCategoryModal = lazyModal(
+  () => import("@/components/FeedList/components/AddCategoryModal.jsx"),
+);
+const LogoutModal = lazyModal(
+  () => import("@/components/FeedList/components/LogoutModal.jsx"),
+);
+const AddAccountModal = lazyModal(
+  () => import("@/components/FeedList/components/AddAccountModal.jsx"),
+);
+const RenameModal = lazyModal(
+  () => import("@/components/ArticleList/components/RenameModal.jsx"),
+);
+const UnsubscribeModal = lazyModal(
+  () => import("@/components/ArticleList/components/UnsubscribeModal.jsx"),
+);
+const EditFeedModal = lazyModal(
+  () => import("@/components/ArticleList/components/EditFeedModal.jsx"),
+);
+const SearchModal = lazyModal(
+  () => import("@/components/Search/SearchModal.jsx"),
 );
 
 // Store changes used by global effects should not rerender the application shell.
@@ -78,16 +136,16 @@ function App() {
       <AppEffects />
       <SettingsDeepLink />
       <Outlet />
-      <SettingsModal />
-      <AddFeedModal />
-      <DiscoverModal />
-      <AddCategoryModal />
-      <LogoutModal />
-      <AddAccountModal />
-      <RenameModal />
-      <UnsubscribeModal />
-      <EditFeedModal />
-      <SearchModal />
+      <SettingsModal gate={settingsModalOpen} />
+      <AddFeedModal gate={addFeedModalOpen} />
+      <DiscoverModal gate={discoverModalOpen} />
+      <AddCategoryModal gate={addCategoryModalOpen} />
+      <LogoutModal gate={logoutModalOpen} />
+      <AddAccountModal gate={addAccountModalOpen} />
+      <RenameModal gate={renameModalOpen} />
+      <UnsubscribeModal gate={unsubscribeModalOpen} />
+      <EditFeedModal gate={editFeedModalOpen} />
+      <SearchModal gate={searchDialogOpen} />
       <Suspense fallback={null}>
         <GlobalAudioPlayer />
       </Suspense>

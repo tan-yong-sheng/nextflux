@@ -178,6 +178,28 @@ const loadedFonts = new Set();
 // 正在加载的字体 Promise 缓存
 const loadingFonts = new Map();
 
+const FONT_ORIGINS = [
+  { origin: "https://fonts.googleapis.com", crossOrigin: false },
+  { origin: "https://fonts.gstatic.com", crossOrigin: true },
+];
+let fontOriginsPreconnected = false;
+
+// preconnect 只在真正要用 Google Fonts 时才建立，不用自定义字体就不多这一跳
+function ensureFontOrigins() {
+  if (fontOriginsPreconnected) return;
+  fontOriginsPreconnected = true;
+  FONT_ORIGINS.forEach(({ origin, crossOrigin }) => {
+    if (document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+      return;
+    }
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = origin;
+    if (crossOrigin) link.crossOrigin = "anonymous";
+    document.head.appendChild(link);
+  });
+}
+
 /**
  * 加载单个字体
  */
@@ -202,6 +224,9 @@ export function loadFont(fontFamily) {
     console.warn(`Font config not found for: ${fontFamily}`);
     return Promise.resolve();
   }
+
+  // 提前建立到 Google Fonts 的连接，避免请求时多一次 DNS/TLS 往返
+  ensureFontOrigins();
 
   // 创建加载 Promise
   const loadPromise = new Promise((resolve, reject) => {
