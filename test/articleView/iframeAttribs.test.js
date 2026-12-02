@@ -46,6 +46,15 @@ test("drops the attributes that would let a feed embed act against the app", () 
   assert.equal("referrerPolicy" in mapped, false);
 });
 
+test("drops srcdoc so a feed cannot bypass the same-origin src guard", () => {
+  // srcdoc wins over src in the browser, so forwarding it would load a
+  // document the Iframe component never origin-checked.
+  const mapped = mapIframeAttribs({ srcdoc: "<p>inline</p>" });
+
+  assert.equal("srcdoc" in mapped, false);
+  assert.equal("srcDoc" in mapped, false);
+});
+
 test("forwards the safe global attributes", () => {
   const mapped = mapIframeAttribs({
     id: "player",

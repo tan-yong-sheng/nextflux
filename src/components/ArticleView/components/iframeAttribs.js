@@ -1,5 +1,8 @@
 // Feed HTML uses lowercase attribute names; React only accepts the camelCase
 // spelling and silently drops the rest (frameborder, allowfullscreen, ...).
+// `srcdoc` is deliberately absent: it takes precedence over `src` in the
+// browser, so allowing it would let a feed load a document the same-origin
+// guard never inspected (the guard only reads `src`). Real embeds use `src`.
 const ATTR_MAP = {
   allow: "allow",
   allowfullscreen: "allowFullScreen",
@@ -14,7 +17,6 @@ const ATTR_MAP = {
   role: "role",
   sandbox: "sandbox",
   scrolling: "scrolling",
-  srcdoc: "srcdoc",
   tabindex: "tabIndex",
   title: "title",
   width: "width",
