@@ -66,9 +66,11 @@ const Iframe = ({ domNode }) => {
   // with a redirect here, or navigate itself here later. The sandbox grants
   // allow-same-origin, so such a frame would share this app's origin and could
   // read parent.document. contentDocument is readable only for a same-origin
-  // frame, so a non-null value means the embed must be dropped.
+  // frame, and only a real navigation (not the initial about:blank left by a
+  // failed or blocked load) counts as reaching this app.
   const handleLoad = (event) => {
-    if (event.currentTarget.contentDocument) {
+    const doc = event.currentTarget.contentDocument;
+    if (doc && doc.URL && doc.URL !== "about:blank") {
       setBlocked(true);
       return;
     }
