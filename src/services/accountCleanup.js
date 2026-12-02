@@ -1,5 +1,4 @@
 import { accountStorageKey } from "../domain/auth/accounts.js";
-import { clearBackupConfig } from "./githubBackupConfig.js";
 
 export const LOGOUT_NOTICE_KEY = "nextflux:logoutCleanupWarning";
 
@@ -42,12 +41,13 @@ export async function cleanupAccountData(account) {
     "syncHistoryComplete:v1",
     "categoryExpanded",
     "pendingNewArticleNotice",
+    // Written by the GitHub backup this release removed. A reader who
+    // configured it still holds a token, and there is no longer any UI that
+    // could clear it, so cleanup has to.
     "githubBackup:v1",
   ]) {
     remove(accountStorageKey(account, key));
   }
-  // The stored GitHub token is a secret, so it must not survive the account.
-  clearBackupConfig(account);
   try {
     const prefix = accountStorageKey(account, "mediaProgress:v1:");
     for (const key of Object.keys(localStorage)) {
