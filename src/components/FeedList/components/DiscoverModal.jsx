@@ -101,6 +101,9 @@ export default function DiscoverModal() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isComposing, setIsComposing] = useState(false);
   const [searching, setSearching] = useState(false);
+  // 订阅进行中的标记：和搜索的 loading 分开，并且不在关闭时清掉，
+  // 否则订阅请求还在飞的时候用户又点一次，会重复订阅
+  const [subscribing, setSubscribing] = useState(false);
   const [results, setResults] = useState([]);
   const [subscribingUrl, setSubscribingUrl] = useState(null);
   const [subscribeCategoryId, setSubscribeCategoryId] = useState("");
@@ -192,7 +195,7 @@ export default function DiscoverModal() {
   const handleSubscribe = async () => {
     if (!subscribingUrl) return;
     try {
-      setSearching(true);
+      setSubscribing(true);
       const resultType = supportedTypes.find((t) => t.id === resultsTypeId);
       const response = await minifluxAPI.createFeed(
         subscribingUrl,
@@ -219,7 +222,7 @@ export default function DiscoverModal() {
       reportError(error, "discover.subscribe");
       toast.error(t("common.error"));
     } finally {
-      setSearching(false);
+      setSubscribing(false);
     }
   };
 
@@ -274,6 +277,10 @@ export default function DiscoverModal() {
             value={searchType}
             onValueChange={(value) => {
               setSearchType(value);
+              // 旧类型的请求作废，否则结果会带着旧类型的 rewrite_rules 显示出来；
+              // 过期的 finally 不再负责复位 loading，这里要一并清掉
+              searchSeqRef.current += 1;
+              setSearching(false);
               // 切换类型后旧结果不再适用，清掉确认态避免串用 rewrite_rules
               setResults([]);
               setResultsTypeId(null);
@@ -339,7 +346,7 @@ export default function DiscoverModal() {
                       size="sm"
                       variant="outline"
                       onClick={() => handleSelectResult(item)}
-                      disabled={subscribingUrl === item.url}
+                      disabled={subscribingUrl === item.url || subscribing}
                     >
                       <Plus className="size-3.5" />
                       {t("discover.subscribe", { defaultValue: "Subscribe" })}
@@ -399,9 +406,9 @@ export default function DiscoverModal() {
             <Button
               size="sm"
               onClick={handleSubscribe}
-              disabled={searching}
+              disabled={searching || subscribing}
             >
-              {searching ? (
+              {searching || subscribing ? (
                 <Spinner className="size-3.5" />
               ) : (
                 <Check className="size-3.5" />
