@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { resolveSettingsDeepLink } = await import(
-  "../../src/lib/settingsDeepLink.js"
-);
+const { resolveSettingsDeepLink } =
+  await import("../../src/lib/settingsDeepLink.js");
 
 test("opens the tab a settings deep link asks for", () => {
   assert.equal(resolveSettingsDeepLink("/settings", "?tab=ai"), "ai");
@@ -11,7 +10,10 @@ test("opens the tab a settings deep link asks for", () => {
 });
 
 test("opens the tab a settings param asks for on any page", () => {
-  assert.equal(resolveSettingsDeepLink("/", "?settings=appearance"), "appearance");
+  assert.equal(
+    resolveSettingsDeepLink("/", "?settings=appearance"),
+    "appearance",
+  );
   assert.equal(resolveSettingsDeepLink("/feed/3", "?settings=about"), "about");
   // The settings path honours both spellings, with ?tab= winning.
   assert.equal(resolveSettingsDeepLink("/settings", "?settings=ai"), "ai");

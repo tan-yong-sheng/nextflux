@@ -25,9 +25,7 @@ import {
   SelectGroup,
   SelectItem,
 } from "@/components/ui/select";
-import {
-  discoverModalOpen,
-} from "@/stores/modalStore";
+import { discoverModalOpen } from "@/stores/modalStore";
 import { categories, feeds } from "@/stores/feedsStore";
 import minifluxAPI from "@/api/miniflux";
 import { forceSync } from "@/stores/syncStore";
@@ -101,8 +99,9 @@ export default function DiscoverModal() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isComposing, setIsComposing] = useState(false);
   const [searching, setSearching] = useState(false);
-  // 订阅进行中的标记：和搜索的 loading 分开，并且不在关闭时清掉，
-  // 否则订阅请求还在飞的时候用户又点一次，会重复订阅
+  // 订阅进行中的标记：和搜索的 loading 分开，弹窗还开着时挡住重复点击。
+  // 关闭时一并清掉：弹窗不在屏幕上就没有确认面板可挡，留着只会让下次打开
+  // 时所有 Subscribe 按钮变灰（同步可能还在跑）。
   const [subscribing, setSubscribing] = useState(false);
   const [results, setResults] = useState([]);
   const [subscribingUrl, setSubscribingUrl] = useState(null);
@@ -126,6 +125,7 @@ export default function DiscoverModal() {
       // 关闭会让在途请求作废，它的 finally 也拿不到当前批次号，
       // 所以要在这里把 loading 一并清掉，否则再次打开时搜索按钮会一直是禁用态
       setSearching(false);
+      setSubscribing(false);
       setResults([]);
       setSearchQuery("");
       setSubscribeCategoryId("");
@@ -171,7 +171,9 @@ export default function DiscoverModal() {
         const url = type.prefix
           ? type.prefix + query + type.suffix
           : // A bare domain needs a scheme or Miniflux rejects it
-            (/^https?:\/\//i.test(query) ? query : `https://${query}`);
+            /^https?:\/\//i.test(query)
+            ? query
+            : `https://${query}`;
         feedsResult = await minifluxAPI.discoverFeeds(url);
       }
       if (seq !== searchSeqRef.current) return;
@@ -389,9 +391,7 @@ export default function DiscoverModal() {
               }
             >
               <SelectTrigger className="w-full sm:w-40">
-                <SelectValue
-                  placeholder={t("feed.feedCategoryPlaceholder")}
-                />
+                <SelectValue placeholder={t("feed.feedCategoryPlaceholder")} />
               </SelectTrigger>
               <SelectContent variant="glass">
                 <SelectGroup>
@@ -463,17 +463,19 @@ export default function DiscoverModal() {
         )}
 
         {/* Empty state */}
-        {results.length === 0 && !subscribingUrl && subscribedFeeds.length === 0 && (
-          <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
-            <Compass className="size-8 opacity-50" />
-            <p className="text-sm">
-              {t("discover.searchHint", {
-                defaultValue:
-                  "Search for feeds by URL, YouTube channel, Reddit community, podcast, or Mastodon account.",
-              })}
-            </p>
-          </div>
-        )}
+        {results.length === 0 &&
+          !subscribingUrl &&
+          subscribedFeeds.length === 0 && (
+            <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
+              <Compass className="size-8 opacity-50" />
+              <p className="text-sm">
+                {t("discover.searchHint", {
+                  defaultValue:
+                    "Search for feeds by URL, YouTube channel, Reddit community, podcast, or Mastodon account.",
+                })}
+              </p>
+            </div>
+          )}
       </div>
     </CustomModal>
   );
