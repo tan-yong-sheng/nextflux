@@ -18,8 +18,8 @@ test("an unpinned page keeps the sorted window and its sentinel", () => {
 });
 
 test("pinned entries lead in the notice's order and the page stays full", () => {
-  // The notice names 9, 4, 1. The list already holds 4 and 1 further down.
-  const prefix = [1, 2, 3, 4, 5, 6, 7, 8].map(article);
+  // The query excludes the pinned entries, so the prefix holds 2, 3, 5, ...
+  const prefix = [2, 3, 5, 6, 7, 8, 10, 11].map(article);
   const pinned = [article(9), article(4), article(1)];
   const { articles, isMore } = pinArticlesAtTop(prefix, pinned, {
     page: 1,
@@ -29,8 +29,21 @@ test("pinned entries lead in the notice's order and the page stays full", () => 
   assert.equal(isMore, true);
 });
 
+test("a pinned entry never appears twice, on any page", () => {
+  // Page 2 of the same list: the pinned ids are not in the prefix at all.
+  const prefix = [2, 3, 5, 6, 7, 8, 10, 11, 12, 13].map(article);
+  const pinned = [article(9), article(4), article(1)];
+  const { articles, isMore } = pinArticlesAtTop(prefix, pinned, {
+    page: 2,
+    pageSize: 3,
+  });
+  assert.deepEqual(ids(articles), [9, 4, 1, 6, 7, 8]);
+  assert.equal(new Set(ids(articles)).size, ids(articles).length);
+  assert.equal(isMore, true);
+});
+
 test("an entry the notice names twice is listed once", () => {
-  const prefix = [1, 2, 3].map(article);
+  const prefix = [2, 3].map(article);
   const { articles } = pinArticlesAtTop(prefix, [article(1), article(1)], {
     page: 1,
     pageSize: 2,

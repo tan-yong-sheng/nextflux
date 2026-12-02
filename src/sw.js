@@ -24,20 +24,51 @@ self.addEventListener("notificationclick", (event) => {
 
 async function openNotificationTarget(url) {
   const scope = self.registration.scope;
-  const target = new URL(url || "/", scope).href;
+  const target = notificationTarget(url, new URL(scope));
   const windows = await self.clients.matchAll({
     type: "window",
     includeUncontrolled: true,
   });
   const existing = windows.find((client) => client.url.startsWith(scope));
   if (!existing) return self.clients.openWindow(target);
-  if (existing.url === target) return existing.focus();
+  // The app strips `notice` from the address bar once it has read it, so a
+  // second tap on the same notification must not reload the page it landed on.
+  if (samePageIgnoringNotice(existing.url, target)) return existing.focus();
   try {
     const navigated = await existing.navigate(target);
     return (navigated || existing).focus();
   } catch {
-    // A window that refuses navigation still comes to the front.
-    return existing.focus();
+    // A window that refuses navigation - an uncontrolled WebAPK, a closing
+    // tab - still gets the reader to the announced page in a new window.
+    return self.clients.openWindow(target);
+  }
+}
+
+// A notification payload is data, not a destination: only a URL inside this
+// worker's scope may be opened, anything else falls back to the app root.
+function notificationTarget(url, scopeUrl) {
+  let target = null;
+  try {
+    target = new URL(url || scopeUrl.href, scopeUrl);
+  } catch {
+    // An unparsable URL falls through to the scope root below.
+  }
+  const insideScope =
+    target &&
+    target.origin === scopeUrl.origin &&
+    target.pathname.startsWith(scopeUrl.pathname);
+  return insideScope ? target.href : scopeUrl.href;
+}
+
+function samePageIgnoringNotice(clientUrl, target) {
+  try {
+    const current = new URL(clientUrl);
+    const wanted = new URL(target);
+    current.searchParams.delete("notice");
+    wanted.searchParams.delete("notice");
+    return current.href === wanted.href;
+  } catch {
+    return false;
   }
 }
 

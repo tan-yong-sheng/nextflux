@@ -4,9 +4,12 @@
 // keeps the notice's promise without a second copy of the list.
 
 /**
- * Put the announced articles first, in the notice's order, and keep the loaded
- * page the same length by dropping them from where they would have appeared.
- * The pinned entries are extra rows: the page below them stays full.
+ * Put the announced articles first, in the notice's order.
+ *
+ * `prefix` is the loaded window of the sorted list with the pinned entries
+ * already excluded by the query, one row longer than the page so `isMore` can
+ * tell whether the reader can load more. The pinned entries are extra rows:
+ * the page below them stays full, and no entry can appear twice.
  *
  * @param prefix the loaded prefix of the sorted list, one row longer than the
  *   page so `isMore` can tell whether the reader can load more
@@ -20,15 +23,11 @@ export function pinArticlesAtTop(prefix, pinned, { page, pageSize }) {
     ({ id }) => !seen.has(id) && seen.add(id),
   );
   const rows = page * pageSize;
-  if (uniquePinned.length === 0) {
-    return { articles: prefix.slice(rows - pageSize, rows), isMore: prefix.length > rows };
-  }
-  const pinnedIds = new Set(uniquePinned.map(({ id }) => id));
-  const rest = prefix.filter(({ id }) => !pinnedIds.has(id));
+  const window = prefix.slice(rows - pageSize, rows);
   return {
-    articles: [...uniquePinned, ...rest.slice(rows - pageSize, rows)],
-    // The prefix carried one row per pinned article as slack, so an unspent
-    // row here means the list holds more than this page shows.
-    isMore: rest.length > rows,
+    articles: uniquePinned.length
+      ? [...uniquePinned, ...window]
+      : window,
+    isMore: prefix.length > rows,
   };
 }

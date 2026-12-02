@@ -110,8 +110,8 @@ test("the link pins only the entries the notice names", () => {
 });
 
 test("a notice without a usable id still opens the unread list", () => {
-  assert.equal(noticeUrl(), "/?filter=unread");
-  assert.equal(noticeUrl([0, -1, Number.NaN, "x"]), "/?filter=unread");
+  assert.equal(noticeUrl(), "?filter=unread");
+  assert.equal(noticeUrl([0, -1, Number.NaN, "x"]), "?filter=unread");
   assert.equal(
     new URL(noticeUrl([7]), "https://nextflux.example").searchParams.get("notice"),
     "7",

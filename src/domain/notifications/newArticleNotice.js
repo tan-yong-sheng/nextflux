@@ -45,13 +45,31 @@ export function collectNewArticleNotice(
       !hidden?.has(String(article.feedId)),
   );
   if (!relevant.length) return null;
+  // The notice shows at most NOTICE_TITLE_LIMIT titles; the ids name the same
+  // entries so a tap can pin them above the list.
+  const shown = relevant
+    .filter((article) => article.title)
+    .slice(0, NOTICE_TITLE_LIMIT);
   return {
     count: relevant.length,
-    titles: relevant
-      .filter((article) => article.title)
-      .slice(0, NOTICE_TITLE_LIMIT)
-      .map((article) => article.title),
+    titles: shown.map((article) => article.title),
+    ids: shown.map((article) => article.id),
   };
+}
+
+/**
+ * The link a notice carries: the unread list with the announced entries named
+ * so the app can pin them. It is query-only so the service worker resolves it
+ * against the app's own path. functions/lib/notice.js builds the same shape
+ * for pushed notices.
+ */
+export function noticeUrl(ids = []) {
+  const params = new URLSearchParams({ filter: "unread" });
+  const announced = ids
+    .map((id) => Number(id))
+    .filter((id) => Number.isSafeInteger(id) && id > 0);
+  if (announced.length > 0) params.set("notice", announced.join(","));
+  return `?${params.toString()}`;
 }
 
 /**

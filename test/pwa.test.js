@@ -190,7 +190,32 @@ test("notification click does not reload a window already on the announced page"
   assert.deepEqual(navigated, []);
 });
 
-test("notification click still comes forward when the window refuses navigation", async () => {
+test("notification click ignores the notice parameter the app already consumed", async () => {
+  const scope = "https://nextflux.example/";
+  const navigated = [];
+  // The app strips `notice` from the address bar once it has pinned the
+  // entries, so the open window no longer carries it.
+  const window = {
+    url: "https://nextflux.example/?filter=unread",
+    focus: async () => "focused",
+    navigate: async (target) => {
+      navigated.push(target);
+      return { focus: async () => "focused-after-navigate" };
+    },
+  };
+
+  assert.equal(
+    await notificationClick({
+      scope,
+      windows: [window],
+      url: "/?filter=unread&notice=9%2C4%2C1",
+    }),
+    "focused",
+  );
+  assert.deepEqual(navigated, []);
+});
+
+test("notification click opens a new window when the open one refuses navigation", async () => {
   const scope = "https://nextflux.example/";
   const window = {
     url: "https://nextflux.example/settings",
@@ -200,7 +225,34 @@ test("notification click still comes forward when the window refuses navigation"
     },
   };
 
-  assert.equal(await notificationClick({ scope, windows: [window], url: "/?filter=unread" }), "focused");
+  assert.equal(
+    await notificationClick({ scope, windows: [window], url: "/?filter=unread" }),
+    "opened:https://nextflux.example/?filter=unread",
+  );
+});
+
+test("notification click never follows a URL outside the app scope", async () => {
+  const scope = "https://nextflux.example/";
+  for (const url of ["https://evil.example/", "https://nextflux.example.evil.example/"]) {
+    assert.equal(
+      await notificationClick({ scope, windows: [], url }),
+      "opened:https://nextflux.example/",
+      url,
+    );
+  }
+});
+
+test("notification click resolves a query-only target inside a subpath scope", async () => {
+  const scope = "https://nextflux.example/app/";
+  assert.equal(
+    await notificationClick({ scope, windows: [], url: "?filter=unread&notice=7" }),
+    "opened:https://nextflux.example/app/?filter=unread&notice=7",
+  );
+  // A path outside the subpath falls back to the app root, not the origin root.
+  assert.equal(
+    await notificationClick({ scope, windows: [], url: "/?filter=unread" }),
+    "opened:https://nextflux.example/app/",
+  );
 });
 
 test("notification click opens the announced page when no window is open", async () => {

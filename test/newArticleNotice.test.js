@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   collectNewArticleNotice,
   mergeRefreshedNoticeQueue,
+  noticeUrl,
   notificationRunEnabled,
   refreshNoticeStatuses,
 } from "../src/domain/notifications/newArticleNotice.js";
@@ -23,6 +24,7 @@ test("collects unread articles from visible feeds", () => {
   assert.deepEqual(notice, {
     count: 2,
     titles: ["Article 1", "Article 3"],
+    ids: [1, 3],
   });
 });
 
@@ -32,6 +34,7 @@ test("skips hidden feeds unless the user shows them", () => {
   assert.deepEqual(collectNewArticleNotice([article(1)], feeds, true), {
     count: 1,
     titles: ["Article 1"],
+    ids: [1],
   });
 });
 
@@ -40,7 +43,7 @@ test("ignores articles whose feed is not in the feed list", () => {
     [article(1), article(2, { feedId: 99 })],
     [{ id: 1, hide_globally: false }],
   );
-  assert.deepEqual(notice, { count: 1, titles: ["Article 1"] });
+  assert.deepEqual(notice, { count: 1, titles: ["Article 1"], ids: [1] });
   assert.equal(collectNewArticleNotice([article(2, { feedId: 99 })], []), null);
 });
 
@@ -63,6 +66,15 @@ test("limits titles but counts every new article", () => {
     "Article 2",
     "Article 3",
   ]);
+  // The pin names the same entries the titles show, never the whole batch.
+  assert.deepEqual(notice.ids, [1, 2, 3]);
+});
+
+test("the notice link opens the unread list and names the announced entries", () => {
+  // Query-only, so the service worker resolves it against the app's own path.
+  assert.equal(noticeUrl([4, 9]), "?filter=unread&notice=4%2C9");
+  assert.equal(noticeUrl([]), "?filter=unread");
+  assert.equal(noticeUrl([0, -1, Number.NaN]), "?filter=unread");
 });
 
 test("announces only after opted-in incremental sync with permission", () => {
@@ -140,7 +152,7 @@ test("a retried notice does not announce an article the user read", async () => 
   const notice = collectNewArticleNotice(refreshed, [
     { id: 1, hide_globally: false },
   ]);
-  assert.deepEqual(notice, { count: 1, titles: ["Article 2"] });
+  assert.deepEqual(notice, { count: 1, titles: ["Article 2"], ids: [2] });
 });
 
 test("folds a refresh into a queue another tab rewrote meanwhile", () => {

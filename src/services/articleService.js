@@ -34,16 +34,17 @@ export async function loadArticlePage({
   const pinned = noticeIds.length
     ? await getArticlesByIds(noticeIds, feedIds, filter)
     : [];
-  // Read the loaded prefix plus one sentinel and one row per pinned entry; no
-  // full collection sort or count. The pinned rows are removed from the prefix
-  // again, so the page keeps its length.
+  // The pinned entries are excluded from the list itself, so the loaded prefix
+  // plus one sentinel row is exact: no slack per pinned entry, and no pinned
+  // row can reappear at its natural position on a later page.
   const prefix = await getArticlesByPage(
     feedIds,
     filter,
     1,
-    page * pageSize + pinned.length + 1,
+    page * pageSize + 1,
     settings.sortDirection,
     settings.sortField,
+    new Set(pinned.map(({ id }) => id)),
   );
   return pinArticlesAtTop(prefix, pinned, { page, pageSize });
 }

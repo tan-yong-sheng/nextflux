@@ -9,14 +9,17 @@ const TITLE_MAX_CHARS = 120;
 // A notice announces unread articles, so a tap opens the unread list. Those
 // entries are the newest ones, which puts them at the top of that list; the
 // `notice` parameter names them so the app can pin them there even when the
-// list's own sort would place them lower.
+// list's own sort would place them lower. The URL is query-only: the service
+// worker resolves it against the app's scope, which also keeps subpath
+// deployments inside their own path. src/domain/notifications/
+// newArticleNotice.js builds the same shape for the in-app notice.
 export function noticeUrl(ids = []) {
   const announced = ids
     .map((id) => Number(id))
     .filter((id) => Number.isSafeInteger(id) && id > 0);
   const params = new URLSearchParams({ filter: "unread" });
   if (announced.length > 0) params.set("notice", announced.join(","));
-  return `/?${params.toString()}`;
+  return `?${params.toString()}`;
 }
 
 function cleanTitle(value) {

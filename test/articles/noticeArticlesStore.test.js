@@ -27,8 +27,19 @@ test("a notification link names the entries it announced, in order", async () =>
   );
 
   assert.deepEqual(noticeArticleIds.get(), [9, 4, 1]);
-  // The pin belongs to this session, not to the URL.
-  assert.deepEqual(history.rewritten, ["https://nextflux.example/?filter=unread"]);
+  // The pin and the filter both belong to this session, not to the URL.
+  assert.deepEqual(history.rewritten, ["https://nextflux.example/"]);
+});
+
+test("a link cannot pin more entries than the notice showed", async () => {
+  const { noticeArticleIds, applyNoticeFromLocation } = await freshStore("clamp");
+
+  applyNoticeFromLocation(
+    { href: "https://nextflux.example/?notice=5,4,3,2,1" },
+    recordingHistory(),
+  );
+
+  assert.deepEqual(noticeArticleIds.get(), [5, 4, 3]);
 });
 
 test("a link without announced entries leaves the list unpinned", async () => {

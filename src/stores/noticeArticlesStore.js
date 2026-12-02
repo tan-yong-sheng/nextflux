@@ -1,16 +1,45 @@
 import { atom } from "nanostores";
+import { NOTICE_TITLE_LIMIT } from "../domain/notifications/newArticleNotice.js";
 
 // Entries a background notification announced, newest first. They are read from
 // the same list the notice links to and pinned above it, so the reader still
 // lands on a list rather than on a single article that may not be cached yet.
-export const noticeArticleIds = atom([]);
+// The link names at most the titles the notice showed, so a hand-made URL
+// cannot pin an unbounded number of rows.
+function parseNoticeIds(raw) {
+  return raw
+    .split(",")
+    .map((value) => Number.parseInt(value, 10))
+    .filter((id) => Number.isSafeInteger(id) && id > 0)
+    .slice(0, NOTICE_TITLE_LIMIT);
+}
+
+function sameIds(a, b) {
+  return a.length === b.length && a.every((id, index) => id === b[index]);
+}
+
+// Reading the link at module load keeps the first list query from running
+// unpinned and then again once the app applies it.
+function noticeIdsFromLocation(location = globalThis.location) {
+  try {
+    const raw = new URL(location?.href ?? "").searchParams.get("notice");
+    return raw === null ? [] : parseNoticeIds(raw);
+  } catch {
+    return [];
+  }
+}
+
+export const noticeArticleIds = atom(noticeIdsFromLocation());
 
 /**
- * Take the announced entries out of the link, then drop the parameter: the pin
- * belongs to the session the notification started, not to the URL someone might
- * share or reload.
+ * Take the announced entries and the filter they were written against out of
+ * the link, then drop both parameters: the pin belongs to the session the
+ * notification started, not to the URL someone might share or reload.
  */
-export function applyNoticeFromLocation(location = globalThis.location, history = globalThis.history) {
+export function applyNoticeFromLocation(
+  location = globalThis.location,
+  history = globalThis.history,
+) {
   let url;
   try {
     url = new URL(location?.href ?? "http://localhost/");
@@ -19,13 +48,13 @@ export function applyNoticeFromLocation(location = globalThis.location, history 
   }
   const raw = url.searchParams.get("notice");
   if (raw === null) return;
-  const ids = raw
-    .split(",")
-    .map((value) => Number.parseInt(value, 10))
-    .filter((id) => Number.isSafeInteger(id) && id > 0);
-  if (ids.length > 0) noticeArticleIds.set(ids);
+  const ids = parseNoticeIds(raw);
+  if (ids.length > 0 && !sameIds(noticeArticleIds.get(), ids)) {
+    noticeArticleIds.set(ids);
+  }
 
   url.searchParams.delete("notice");
+  url.searchParams.delete("filter");
   try {
     history?.replaceState?.(history.state, "", url);
   } catch {

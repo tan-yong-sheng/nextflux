@@ -59,23 +59,25 @@ test("a notification link applies the filter it named, once per page load", asyn
   }
 });
 
-test("a link without a known filter leaves the stored default alone", async () => {
+test("a link without a known filter leaves the reader's choice alone", async () => {
   const original = settingsState.get();
   try {
     settingsState.set({ ...original, showUnreadByDefault: true });
     const { filter, applyFilterFromLocation } = await import(
       `${storeUrl}?notice-unknown`
     );
+    // Start from a value the default does not produce, so a no-op is visible.
+    filter.set("starred");
     for (const href of [
       "https://nextflux.example/",
       "https://nextflux.example/?filter=nonsense",
       "https://nextflux.example/?filter=",
     ]) {
       applyFilterFromLocation({ href });
-      assert.equal(filter.get(), "unread", href);
+      assert.equal(filter.get(), "starred", href);
     }
     applyFilterFromLocation(undefined);
-    assert.equal(filter.get(), "unread");
+    assert.equal(filter.get(), "starred");
   } finally {
     settingsState.set(original);
   }
