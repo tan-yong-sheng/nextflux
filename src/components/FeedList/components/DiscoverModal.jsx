@@ -107,6 +107,9 @@ export default function DiscoverModal() {
   // 结果所属的搜索类型：订阅时按它取 rewrite_rules，避免切换类型后串用
   const [resultsTypeId, setResultsTypeId] = useState(null);
   const searchInputRef = useRef(null);
+  // 搜索批次号：关闭弹窗或开始新一轮搜索时递增，过期的响应直接丢掉，
+  // 避免慢请求把已重置或更新的结果覆盖掉
+  const searchSeqRef = useRef(0);
 
   const currentType = useMemo(
     () => supportedTypes.find((type) => type.id === searchType),
@@ -116,6 +119,10 @@ export default function DiscoverModal() {
   // Reset state when modal closes
   useEffect(() => {
     if (!$discoverModalOpen) {
+      searchSeqRef.current += 1;
+      // 关闭会让在途请求作废，它的 finally 也拿不到当前批次号，
+      // 所以要在这里把 loading 一并清掉，否则再次打开时搜索按钮会一直是禁用态
+      setSearching(false);
       setResults([]);
       setSearchQuery("");
       setSubscribeCategoryId("");
@@ -135,6 +142,8 @@ export default function DiscoverModal() {
     if (!searchQuery.trim() || isComposing) return;
     const type = currentType;
     if (!type) return;
+    searchSeqRef.current += 1;
+    const seq = searchSeqRef.current;
     try {
       setSearching(true);
       let feedsResult;
@@ -162,14 +171,16 @@ export default function DiscoverModal() {
             (/^https?:\/\//i.test(query) ? query : `https://${query}`);
         feedsResult = await minifluxAPI.discoverFeeds(url);
       }
+      if (seq !== searchSeqRef.current) return;
       setResults(Array.isArray(feedsResult) ? feedsResult : []);
       setResultsTypeId(type.id);
     } catch (error) {
+      if (seq !== searchSeqRef.current) return;
       reportError(error, "discover.search");
       toast.error(t("common.error"));
       setResults([]);
     } finally {
-      setSearching(false);
+      if (seq === searchSeqRef.current) setSearching(false);
     }
   };
 
@@ -190,15 +201,19 @@ export default function DiscoverModal() {
           rewrite_rules: resultType?.rewrite_rules || "",
         },
       );
-      await forceSync();
+      // 订阅已在服务端生效：先收起结果并离开，同步失败只提示，
+      // 否则用户会以为订阅失败而再点一次，撞上重复订阅错误
       toast.success(t("common.success"));
       setSubscribingUrl(null);
-      setResults((prev) =>
-        prev.filter((item) => item.url !== subscribingUrl),
-      );
+      setResults((prev) => prev.filter((item) => item.url !== subscribingUrl));
       if (response?.feed_id) {
         discoverModalOpen.set(false);
         navigate(`/feed/${response.feed_id}`);
+      }
+      try {
+        await forceSync();
+      } catch (syncError) {
+        reportError(syncError, "discover.sync");
       }
     } catch (error) {
       reportError(error, "discover.subscribe");

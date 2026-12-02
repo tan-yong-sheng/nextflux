@@ -9,6 +9,7 @@ import { settingsState } from "@/stores/settingsStore.js";
 import {
   settingsModalOpen,
   settingsRequestedTab,
+  settingsRequestSeq,
   settingsTab,
 } from "@/stores/modalStore.js";
 import { useStore } from "@nanostores/react";
@@ -65,6 +66,7 @@ function SettingsDeepLink() {
     if (tab === null) return;
     settingsRequestedTab.set(tab);
     settingsTab.set(tab);
+    settingsRequestSeq.set(settingsRequestSeq.get() + 1);
     settingsModalOpen.set(true);
   }, [location.pathname, location.search]);
   return null;

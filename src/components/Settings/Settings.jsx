@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import {
   settingsModalOpen,
   settingsRequestedTab,
+  settingsRequestSeq,
   settingsTab,
 } from "@/stores/modalStore.js";
 import { useStore } from "@nanostores/react";
@@ -171,6 +172,7 @@ function ContentArea({ activeTab, showTitle = false, className }) {
 function MobileSettings() {
   const isOpen = useStore(settingsModalOpen);
   const requestedTab = useStore(settingsRequestedTab);
+  const requestSeq = useStore(settingsRequestSeq);
   const [activeTab, setActiveTab] = useState(null);
   // 菜单高亮跟随最近一次进入的标签；深链接直接落到内容页时同样高亮该标签
   const [menuHighlight, setMenuHighlight] = useState("general");
@@ -185,7 +187,7 @@ function MobileSettings() {
     } else {
       setActiveTab(null);
     }
-  }, [isOpen, requestedTab]);
+  }, [isOpen, requestedTab, requestSeq]);
 
   const handleSelectMenu = (id) => {
     setActiveTab(id);
@@ -266,6 +268,7 @@ function MobileSettings() {
 function DesktopSettings() {
   const isOpen = useStore(settingsModalOpen);
   const deepLinkedTab = useStore(settingsTab);
+  const requestSeq = useStore(settingsRequestSeq);
   const [activeTab, setActiveTab] = useState("general");
   const { t } = useTranslation();
 
@@ -274,7 +277,7 @@ function DesktopSettings() {
     if (isOpen) {
       setActiveTab(deepLinkedTab || "general");
     }
-  }, [isOpen, deepLinkedTab]);
+  }, [isOpen, deepLinkedTab, requestSeq]);
 
   const handleClose = (value) => {
     settingsModalOpen.set(value);

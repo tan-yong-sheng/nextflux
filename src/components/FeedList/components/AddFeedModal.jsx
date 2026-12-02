@@ -162,7 +162,8 @@ export default function AddFeedModal() {
     } catch (e) {
       if (e.response?.status === 404) {
         toast.error(t("search.searchResultsPlaceholder"));
-      } else {
+      } else if (!e.response?.data?.error_message) {
+        // 服务端返回了 error_message 时拦截器已经弹过一条，避免重复提示
         toast.error(t("common.error"));
       }
       setResults([]);

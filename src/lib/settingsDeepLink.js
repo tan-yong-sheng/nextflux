@@ -28,10 +28,12 @@ export function resolveSettingsDeepLink(pathname, search) {
   const params = new URLSearchParams(search || "");
   const isSettingsPath =
     pathname === "/settings" || pathname.startsWith("/settings/");
-  const isNestedSettingsPath = pathname.startsWith("/settings/");
+  // `/settings/` is the root route with a trailing slash, not a nested page.
+  const isNestedSettingsPath =
+    isSettingsPath && pathname.replace(/\/+$/, "") !== "/settings";
 
   const requested = isSettingsPath
-    ? params.get("tab")
+    ? (params.get("tab") ?? params.get("settings"))
     : params.get("settings");
 
   if (requested === null) {

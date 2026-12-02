@@ -5,6 +5,7 @@ import { activeArticle, filteredArticles } from "@/stores/articlesStore.js";
 import {
   getAdjacentArticle,
   getArticleBasePath,
+  getArticleClosePath,
 } from "@/domain/articles/articleNavigation.js";
 import ArticleNavigationControls from "./ArticleNavigationControls.jsx";
 import ArticleStateActions from "./ArticleStateActions.jsx";
@@ -33,6 +34,7 @@ export default function ActionButtons({
       ? active
       : articles.find(({ id }) => id === targetId);
   const basePath = getArticleBasePath(window.location.pathname);
+  const closePath = getArticleClosePath(window.location.pathname);
   const previous = getAdjacentArticle(articles, targetId, "previous");
   const next = getAdjacentArticle(articles, targetId, "next");
   const openArticle = async (target) => {
@@ -51,7 +53,7 @@ export default function ActionButtons({
         <ArticleNavigationControls
           canGoNext={Boolean(next)}
           canGoPrevious={Boolean(previous)}
-          onClose={() => navigate(basePath)}
+          onClose={() => navigate(closePath)}
           onNext={() => openArticle(next)}
           onPrevious={() => openArticle(previous)}
         />

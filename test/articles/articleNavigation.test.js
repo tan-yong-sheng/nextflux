@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   getAdjacentArticle,
   getArticleBasePath,
+  getArticleClosePath,
   getArticleTransitionDirection,
 } from "../../src/domain/articles/articleNavigation.js";
 
@@ -12,6 +13,16 @@ const articles = [{ id: 1 }, { id: 2 }, { id: 3 }];
 test("derives article list base paths", () => {
   assert.equal(getArticleBasePath("/feed/2/article/3"), "/feed/2");
   assert.equal(getArticleBasePath("/article/3"), "/");
+});
+
+test("closing an article under a settings deep link lands on the plain list", () => {
+  // Bare /settings opens the settings modal, so closing must not go there.
+  assert.equal(getArticleClosePath("/settings/article/5"), "/");
+  assert.equal(getArticleClosePath("/settings/article/5/"), "/");
+  // Every other list keeps its own base path.
+  assert.equal(getArticleClosePath("/article/5"), "/");
+  assert.equal(getArticleClosePath("/feed/2/article/5"), "/feed/2");
+  assert.equal(getArticleClosePath("/foryou/article/5"), "/foryou");
 });
 
 test("animation direction follows list order, including reversed sort and route strings", () => {

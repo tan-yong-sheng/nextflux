@@ -13,14 +13,23 @@ test("opens the tab a settings deep link asks for", () => {
 test("opens the tab a settings param asks for on any page", () => {
   assert.equal(resolveSettingsDeepLink("/", "?settings=appearance"), "appearance");
   assert.equal(resolveSettingsDeepLink("/feed/3", "?settings=about"), "about");
-});
-
-test("falls back to general for an unknown tab", () => {
-  assert.equal(resolveSettingsDeepLink("/settings", "?tab=nope"), "general");
+  // The settings path honours both spellings, with ?tab= winning.
+  assert.equal(resolveSettingsDeepLink("/settings", "?settings=ai"), "ai");
+  assert.equal(
+    resolveSettingsDeepLink("/settings", "?settings=ai&tab=backup"),
+    "backup",
+  );
 });
 
 test("opens general for a bare settings path", () => {
   assert.equal(resolveSettingsDeepLink("/settings", ""), "general");
+  // A trailing slash is the same root route, not a nested page.
+  assert.equal(resolveSettingsDeepLink("/settings/", ""), "general");
+  assert.equal(resolveSettingsDeepLink("/settings/", "?tab=ai"), "ai");
+});
+
+test("falls back to general for an unknown tab", () => {
+  assert.equal(resolveSettingsDeepLink("/settings", "?tab=nope"), "general");
 });
 
 test("leaves the article view under the settings modal alone", () => {
