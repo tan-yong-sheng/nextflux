@@ -1,18 +1,6 @@
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils.js";
-import { mapIframeAttribs } from "./iframeAttribs.js";
-
-// A same-origin iframe can reach this app's DOM through the sandbox
-// (allow-same-origin + allow-scripts), so never embed one.
-function isSameOriginSrc(url) {
-  try {
-    return (
-      new URL(url, window.location.href).origin === window.location.origin
-    );
-  } catch {
-    return false;
-  }
-}
+import { isEmbeddableIframeSrc, mapIframeAttribs } from "./iframeAttribs.js";
 
 /**
  * 处理文章内容中的iframe，支持特殊平台（如Bilibili）的适配
@@ -20,6 +8,9 @@ function isSameOriginSrc(url) {
  * @param {Object} props.domNode - html-react-parser解析的DOM节点
  * @returns {JSX.Element|null}
  */
+const DEFAULT_SANDBOX =
+  "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox";
+
 const Iframe = ({ domNode }) => {
   const [isLoading, setIsLoading] = useState(true);
 
@@ -54,7 +45,7 @@ const Iframe = ({ domNode }) => {
     // 默认返回原始iframe（带referrerpolicy）
     result ??= { iframeProps: attribs, finalSrc: src };
 
-    if (result.finalSrc && isSameOriginSrc(result.finalSrc)) {
+    if (result.finalSrc && !isEmbeddableIframeSrc(result.finalSrc)) {
       return { iframeProps: null, finalSrc: null };
     }
     return result;
@@ -74,12 +65,13 @@ const Iframe = ({ domNode }) => {
       <iframe
         src={finalSrc}
         {...iframeProps}
-        // Remote embeds are untrusted: no same-origin access to us (a
-        // same-origin feed URL could otherwise reach this app's DOM through
-        // allow-same-origin + allow-scripts and drop the sandbox), no
-        // top-navigation, no downloads. Scripts/popups/fullscreen stay so
-        // players work (Bilibili requests allowFullScreen).
-        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-fullscreen"
+        // Remote embeds stay sandboxed, but a player needs to reach its own
+        // origin (YouTube keeps its session and playback state in storage).
+        // allow-same-origin is safe here because isEmbeddableIframeSrc()
+        // rejects same-origin and non-http(s) frames, and a cross-origin
+        // frame stays on its own origin either way. `allow-fullscreen` is not a real
+        // sandbox token; fullscreen comes from the allowFullScreen attribute.
+        sandbox={DEFAULT_SANDBOX}
         className={cn(
           "w-full border-0",
           isLoading ? "opacity-0" : "opacity-100",

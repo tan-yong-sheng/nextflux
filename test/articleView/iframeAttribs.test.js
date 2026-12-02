@@ -1,9 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { mapIframeAttribs } = await import(
-  "../../src/components/ArticleView/components/iframeAttribs.js"
-);
+const { mapIframeAttribs } =
+  await import("../../src/components/ArticleView/components/iframeAttribs.js");
 
 test("maps the lowercase feed attributes React would otherwise drop", () => {
   const mapped = mapIframeAttribs({
@@ -67,4 +66,30 @@ test("forwards the safe global attributes", () => {
   assert.equal(mapped.role, "region");
   assert.equal(mapped["aria-label"], "Video player");
   assert.equal(mapped["data-track"], "article");
+});
+
+test("isEmbeddableIframeSrc allows remote http(s) embeds only", async () => {
+  const { isEmbeddableIframeSrc } =
+    await import("../../src/components/ArticleView/components/iframeAttribs.js");
+  const page = "https://app.example.com/article/1";
+
+  assert.equal(
+    isEmbeddableIframeSrc("https://www.youtube-nocookie.com/embed/abc", page),
+    true,
+  );
+  assert.equal(
+    isEmbeddableIframeSrc("//player.bilibili.com/video/1", page),
+    true,
+  );
+  // Same-origin frames could reach the app's DOM through the sandbox.
+  assert.equal(isEmbeddableIframeSrc("/embed/player", page), false);
+  assert.equal(isEmbeddableIframeSrc("https://app.example.com/x", page), false);
+  // javascript: inherits the app's origin inside the sandbox.
+  assert.equal(
+    isEmbeddableIframeSrc("javascript:alert(document.cookie)", page),
+    false,
+  );
+  assert.equal(isEmbeddableIframeSrc("data:text/html,<p>x</p>", page), false);
+  assert.equal(isEmbeddableIframeSrc("file:///etc/passwd", page), false);
+  assert.equal(isEmbeddableIframeSrc("not a url", page), false);
 });

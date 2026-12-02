@@ -51,3 +51,28 @@ export function mapIframeAttribs(attribs) {
   }
   return mapped;
 }
+
+/**
+ * Whether a feed iframe `src` may be embedded at all.
+ *
+ * Only remote http(s) URLs are allowed:
+ * - a same-origin frame could reach this app's DOM through the sandbox
+ *   (allow-same-origin + allow-scripts);
+ * - javascript:/data:/file: URLs either inherit this app's origin inside the
+ *   sandbox or are not real embeds.
+ *
+ * @param {string} src - the iframe src from the feed
+ * @param {string} [pageUrl] - the page URL used as the base for relative srcs
+ * @returns {boolean}
+ */
+export function isEmbeddableIframeSrc(src, pageUrl = window.location.href) {
+  try {
+    const parsed = new URL(src, pageUrl);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return false;
+    }
+    return parsed.origin !== new URL(pageUrl).origin;
+  } catch {
+    return false;
+  }
+}
