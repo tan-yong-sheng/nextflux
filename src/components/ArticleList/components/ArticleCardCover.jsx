@@ -6,7 +6,7 @@ import { ImageOff } from "lucide-react";
 import { memo } from "react";
 import { Image } from "@/components/ui/Image.jsx";
 
-function ArticleCardCover({ imageUrl }) {
+function ArticleCardCover({ imageUrl, priority = false }) {
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
   const imgRef = useRef(null);
@@ -50,7 +50,8 @@ function ArticleCardCover({ imageUrl }) {
           src={imageUrl}
           onLoad={() => setLoading(false)}
           onError={() => setError(true)}
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
           decoding="async"
           className={cn(
             "object-cover",
@@ -65,7 +66,10 @@ function ArticleCardCover({ imageUrl }) {
 }
 
 const arePropsEqual = (prevProps, nextProps) => {
-  return prevProps.imageUrl === nextProps.imageUrl;
+  return (
+    prevProps.imageUrl === nextProps.imageUrl &&
+    prevProps.priority === nextProps.priority
+  );
 };
 
 export default memo(ArticleCardCover, arePropsEqual);

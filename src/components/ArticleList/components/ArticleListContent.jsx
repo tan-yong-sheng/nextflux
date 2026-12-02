@@ -19,9 +19,9 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils.js";
 import { useReducedMotion } from "@/hooks/useReducedMotion.js";
 import { ScrollArea } from "@/components/ui/scroll-area.jsx";
-const ArticleItem = memo(({ article, isLast }) => (
+const ArticleItem = memo(({ article, isLast, priority }) => (
   <div className="mx-auto w-full max-w-[560px] px-2">
-    <ArticleCard article={article} />
+    <ArticleCard article={article} priority={priority} />
     {!isLast && <div className="h-4" />}
   </div>
 ));
@@ -73,6 +73,11 @@ export default function ArticleListContent({
   const $loadingMore = useStore(loadingMore);
   const reduceMotion = useReducedMotion();
   const [scrollViewport, setScrollViewport] = useState(null);
+  // 优先加载当前可见的第一张封面，而不是列表的第 0 行：
+  // 深链会滚动到中间的行，第 0 行可能根本不在视野里。
+  const [firstVisibleIndex, setFirstVisibleIndex] = useState(
+    index >= 0 ? index : 0,
+  );
   useEffect(() => {
     if (isMedium) {
       return;
@@ -123,7 +128,10 @@ export default function ArticleListContent({
                 reverse: 0,
               }}
               data={articles}
-              rangeChanged={setVisibleRange}
+              rangeChanged={(range) => {
+                setFirstVisibleIndex(range.startIndex);
+                setVisibleRange(range);
+              }}
               context={context}
               computeItemKey={(_, article) => article.id}
               totalCount={articles.length}
@@ -134,6 +142,7 @@ export default function ArticleListContent({
                   key={article.id}
                   article={article}
                   isLast={index === articles.length - 1}
+                  priority={index === firstVisibleIndex}
                 />
               )}
             />
