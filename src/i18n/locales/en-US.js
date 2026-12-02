@@ -151,6 +151,7 @@ export default {
       toggleCategory: "Toggle category",
     },
     importOPML: "Import OPML",
+    discover: "Discover",
   },
   articleList: {
     emptyPlaceholder: "No articles selected",
@@ -252,6 +253,13 @@ export default {
     searchFeedsPlaceholder: "Search feeds...",
     toggleItem: "Toggle item",
     open: "Open",
+  },
+  discover: {
+    subscribe: "Subscribe",
+    mySubscriptions: "Your subscriptions",
+    searchHint:
+      "Search for feeds by URL, YouTube channel, Reddit community, podcast, or Mastodon account.",
+    searchResults: "Results",
   },
   auth: {
     logoutFailed:

@@ -6,8 +6,12 @@ import {
   MorphDropdownMenuItem,
 } from "@/components/ui/morph-dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { CirclePlus, FolderPlus, Rss, Upload } from "lucide-react";
-import { addCategoryModalOpen, addFeedModalOpen } from "@/stores/modalStore";
+import { CirclePlus, FolderPlus, Rss, Upload, Compass } from "lucide-react";
+import {
+  addCategoryModalOpen,
+  addFeedModalOpen,
+  discoverModalOpen,
+} from "@/stores/modalStore";
 import { useSidebar } from "@/components/ui/sidebar.jsx";
 import { useRef } from "react";
 import minifluxAPI from "@/api/miniflux";
@@ -75,6 +79,15 @@ export default function AddFeedButton() {
             >
               <Rss className="size-4 text-muted-foreground" />
               <span>{t("sidebar.addFeed")}</span>
+            </MorphDropdownMenuItem>
+            <MorphDropdownMenuItem
+              onClick={() => {
+                discoverModalOpen.set(true);
+                isMobile && setOpenMobile(false);
+              }}
+            >
+              <Compass className="size-4 text-muted-foreground" />
+              <span>{t("sidebar.discover")}</span>
             </MorphDropdownMenuItem>
             <MorphDropdownMenuItem
               onClick={() =>

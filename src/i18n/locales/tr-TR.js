@@ -152,6 +152,7 @@ export default {
       toggleCategory: "Kategoriyi aç/kapat",
     },
     importOPML: "OPML içeri aktar",
+    discover: "Keşfet",
   },
   articleList: {
     emptyPlaceholder: "Hiçbir makale seçilmedi",
@@ -251,6 +252,13 @@ export default {
     searchFeedsPlaceholder: "Beslemeleri ara...",
     toggleItem: "Öğeyi değiştir",
     open: "Aç",
+  },
+  discover: {
+    subscribe: "Abone ol",
+    mySubscriptions: "Abonelikleriniz",
+    searchHint:
+      "URL, YouTube kanalı, Reddit topluluğu, podcast veya Mastodon hesabıyla akış arayın.",
+    searchResults: "Sonuçlar",
   },
   auth: {
     logoutFailed:

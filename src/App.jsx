@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import "./App.css";
 import "m3-ripple/ripple.css";
 import { lazy, Suspense, useEffect } from "react";
@@ -6,9 +6,17 @@ import { SidebarProvider } from "@/components/ui/sidebar.jsx";
 import { authState } from "@/stores/authStore.js";
 import { startAutoSync, stopAutoSync } from "@/stores/syncStore.js";
 import { settingsState } from "@/stores/settingsStore.js";
+import {
+  settingsModalOpen,
+  settingsRequestedTab,
+  settingsRequestSeq,
+  settingsTab,
+} from "@/stores/modalStore.js";
 import { useStore } from "@nanostores/react";
+import { resolveSettingsDeepLink } from "@/lib/settingsDeepLink.js";
 import SettingsModal from "@/components/Settings/Settings.jsx";
 import AddFeedModal from "@/components/FeedList/components/AddFeedModal.jsx";
+import DiscoverModal from "@/components/FeedList/components/DiscoverModal.jsx";
 import AddCategoryModal from "@/components/FeedList/components/AddCategoryModal.jsx";
 import { useHotkeys } from "@/hooks/useHotkeys.js";
 import AddAccountModal from "@/components/FeedList/components/AddAccountModal.jsx";
@@ -49,13 +57,30 @@ function AppEffects() {
   return null;
 }
 
+// 深链接：/settings?tab=... 或 /settings/article/:id?tab=... 打开设置并定位标签。
+// 独立成子组件，路由变化只重渲染它，不牵动整个应用外壳。
+function SettingsDeepLink() {
+  const location = useLocation();
+  useEffect(() => {
+    const tab = resolveSettingsDeepLink(location.pathname, location.search);
+    if (tab === null) return;
+    settingsRequestedTab.set(tab);
+    settingsTab.set(tab);
+    settingsRequestSeq.set(settingsRequestSeq.get() + 1);
+    settingsModalOpen.set(true);
+  }, [location.pathname, location.search]);
+  return null;
+}
+
 function App() {
   return (
     <SidebarProvider className="bg-sidebar">
       <AppEffects />
+      <SettingsDeepLink />
       <Outlet />
       <SettingsModal />
       <AddFeedModal />
+      <DiscoverModal />
       <AddCategoryModal />
       <LogoutModal />
       <AddAccountModal />

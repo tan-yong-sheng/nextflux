@@ -152,6 +152,7 @@ export default {
       toggleCategory: "Afficher/masquer la catégorie",
     },
     importOPML: "Importer OPML",
+    discover: "Découvrir",
   },
   articleList: {
     emptyPlaceholder: "Aucun article sélectionné",
@@ -255,6 +256,13 @@ export default {
     searchFeedsPlaceholder: "Rechercher des flux...",
     toggleItem: "Basculer l'élément",
     open: "Ouvrir",
+  },
+  discover: {
+    subscribe: "S'abonner",
+    mySubscriptions: "Vos abonnements",
+    searchHint:
+      "Recherchez des flux par URL, chaîne YouTube, communauté Reddit, podcast ou compte Mastodon.",
+    searchResults: "Résultats",
   },
   auth: {
     logoutFailed:

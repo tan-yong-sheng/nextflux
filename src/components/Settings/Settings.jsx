@@ -9,8 +9,13 @@ import {
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
-import { settingsModalOpen } from "@/stores/modalStore.js";
+import { useEffect, useState } from "react";
+import {
+  settingsModalOpen,
+  settingsRequestedTab,
+  settingsRequestSeq,
+  settingsTab,
+} from "@/stores/modalStore.js";
 import { useStore } from "@nanostores/react";
 import General from "@/components/Settings/General.jsx";
 import Appearance from "@/components/Settings/Appearance.jsx";
@@ -70,12 +75,12 @@ const menuItems = [
   },
 ];
 
+// 设置标签 id 白名单在 src/lib/settingsDeepLink.js，这里从那里共用。
+
 // 移动设备菜单列表内容
-function MenuList({ onSelect }) {
+function MenuList({ onSelect, highlightedTab = "general" }) {
   const { t } = useTranslation();
-  const [activeTab, setActiveTab] = useState("general");
   const handleSelect = (id) => {
-    setActiveTab(id);
     onSelect(id);
   };
   return (
@@ -87,7 +92,7 @@ function MenuList({ onSelect }) {
       >
         {menuItems.map((item) => {
           const Icon = item.icon;
-          const isActive = activeTab === item.id;
+          const isActive = highlightedTab === item.id;
           return (
             <button
               key={item.id}
@@ -166,10 +171,27 @@ function ContentArea({ activeTab, showTitle = false, className }) {
 // 移动端设置界面 - 使用 Drawer
 function MobileSettings() {
   const isOpen = useStore(settingsModalOpen);
+  const requestedTab = useStore(settingsRequestedTab);
+  const requestSeq = useStore(settingsRequestSeq);
   const [activeTab, setActiveTab] = useState(null);
+  // 菜单高亮跟随最近一次进入的标签；深链接直接落到内容页时同样高亮该标签
+  const [menuHighlight, setMenuHighlight] = useState("general");
   const { t } = useTranslation();
+
+  // Deep link: ?settings=tab 或 /settings?tab=tab 直接打开对应标签内容页
+  useEffect(() => {
+    if (!isOpen) return;
+    if (requestedTab) {
+      setActiveTab(requestedTab);
+      setMenuHighlight(requestedTab);
+    } else {
+      setActiveTab(null);
+    }
+  }, [isOpen, requestedTab, requestSeq]);
+
   const handleSelectMenu = (id) => {
     setActiveTab(id);
+    setMenuHighlight(id);
   };
   const handleBack = () => {
     setActiveTab(null);
@@ -178,6 +200,9 @@ function MobileSettings() {
     settingsModalOpen.set(value);
     if (!value) {
       setActiveTab(null);
+      setMenuHighlight("general");
+      settingsTab.set("general");
+      settingsRequestedTab.set(null);
     }
   };
 
@@ -216,7 +241,10 @@ function MobileSettings() {
               inert={currentPage !== "menu"}
               aria-hidden={currentPage !== "menu"}
             >
-              <MenuList onSelect={handleSelectMenu} />
+              <MenuList
+                onSelect={handleSelectMenu}
+                highlightedTab={menuHighlight}
+              />
             </div>
             <div
               className="t-page"
@@ -239,12 +267,26 @@ function MobileSettings() {
 // 桌面端设置界面 - 使用 Modal
 function DesktopSettings() {
   const isOpen = useStore(settingsModalOpen);
+  const deepLinkedTab = useStore(settingsTab);
+  const requestSeq = useStore(settingsRequestSeq);
   const [activeTab, setActiveTab] = useState("general");
   const { t } = useTranslation();
+
+  // Deep link: ?settings=tab opens directly on that tab
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(deepLinkedTab || "general");
+    }
+  }, [isOpen, deepLinkedTab, requestSeq]);
+
   const handleClose = (value) => {
     settingsModalOpen.set(value);
     if (!value) {
       setActiveTab("general");
+      settingsTab.set("general");
+      // Clear the request too, so a later mobile open starts at the menu
+      // instead of jumping to the tab this deep link asked for.
+      settingsRequestedTab.set(null);
     }
   };
   return (

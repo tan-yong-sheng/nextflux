@@ -24,6 +24,7 @@ export default function CustomModal({
   onOpenChangeComplete,
   title,
   fixedHeight = false,
+  wide = false,
   children,
   footer,
 }) {
@@ -72,6 +73,7 @@ export default function CustomModal({
       <DialogContent
         className={cn(
           "flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg",
+          wide && "sm:max-w-3xl",
           fixedHeight && "h-[66dvh]",
         )}
       >
