@@ -29,5 +29,8 @@ export function pinArticlesAtTop(prefix, pinned, { page, pageSize }) {
       ? [...uniquePinned, ...window]
       : window,
     isMore: prefix.length > rows,
+    // How many rows lead the list: the pinned ones, deduplicated. The pill
+    // below the list needs this count to tell pinned rows from new ones.
+    pinnedCount: uniquePinned.length,
   };
 }

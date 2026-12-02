@@ -7,11 +7,14 @@ import { NOTICE_TITLE_LIMIT } from "../domain/notifications/newArticleNotice.js"
 // The link names at most the titles the notice showed, so a hand-made URL
 // cannot pin an unbounded number of rows.
 function parseNoticeIds(raw) {
-  return raw
+  const ids = raw
     .split(",")
     .map((value) => Number.parseInt(value, 10))
-    .filter((id) => Number.isSafeInteger(id) && id > 0)
-    .slice(0, NOTICE_TITLE_LIMIT);
+    .filter((id) => Number.isSafeInteger(id) && id > 0);
+  // One entry per id: a hand-made link may name the same entry twice, and a
+  // duplicate would count as two pinned rows while showing one.
+  const unique = [...new Set(ids)];
+  return unique.slice(0, NOTICE_TITLE_LIMIT);
 }
 
 function sameIds(a, b) {

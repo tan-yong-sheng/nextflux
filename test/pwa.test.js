@@ -194,11 +194,12 @@ test("notification click loads a notice link so the pin applies", async () => {
   const scope = "https://nextflux.example/";
   const navigated = [];
   // The app strips `notice` (and `filter`) from the address bar once it has
-  // read them, so the open window sits on the bare root and cannot apply a
-  // new pin from the URL it already shows. The link has to load.
+  // read them, so the open window sits on a URL without them. A notice link
+  // must still load: the pin lives in the URL, and an open window cannot
+  // apply a new pin from the address it already shows.
   const window = {
-    url: "https://nextflux.example/",
-    focus: async () => "focused-after-navigate",
+    url: "https://nextflux.example/?filter=unread",
+    focus: async () => "focused",
     navigate: async (target) => {
       navigated.push(target);
       return { focus: async () => "focused-after-navigate" };
@@ -215,6 +216,53 @@ test("notification click loads a notice link so the pin applies", async () => {
   );
   assert.deepEqual(navigated, [
     "https://nextflux.example/?filter=unread&notice=9%2C4%2C1",
+  ]);
+});
+
+test("a link without a pin does not reload the page it already shows", async () => {
+  const scope = "https://nextflux.example/";
+  const navigated = [];
+  const window = {
+    url: "https://nextflux.example/?filter=unread",
+    focus: async () => "focused",
+    navigate: async (target) => {
+      navigated.push(target);
+      return { focus: async () => "focused-after-navigate" };
+    },
+  };
+
+  assert.equal(
+    await notificationClick({ scope, windows: [window], url: "/?filter=unread" }),
+    "focused",
+  );
+  assert.deepEqual(navigated, []);
+});
+
+test("a notice link loads even over a window still carrying an older pin", async () => {
+  const scope = "https://nextflux.example/";
+  const navigated = [];
+  // The window still shows the pin of an earlier notification. The new link
+  // names other entries, so the page has to load for them to be applied: an
+  // address that merely matches after the pin is dropped would not.
+  const window = {
+    url: "https://nextflux.example/?filter=unread&notice=1%2C2",
+    focus: async () => "focused",
+    navigate: async (target) => {
+      navigated.push(target);
+      return { focus: async () => "focused-after-navigate" };
+    },
+  };
+
+  assert.equal(
+    await notificationClick({
+      scope,
+      windows: [window],
+      url: "/?filter=unread&notice=9%2C4",
+    }),
+    "focused-after-navigate",
+  );
+  assert.deepEqual(navigated, [
+    "https://nextflux.example/?filter=unread&notice=9%2C4",
   ]);
 });
 

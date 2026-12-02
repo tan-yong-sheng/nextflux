@@ -99,3 +99,20 @@ test("the module seeds the filter from the link it was loaded with", async () =>
     else globalThis.location = originalLocation;
   }
 });
+
+test("a broken location leaves the reader's choice alone", async () => {
+  const original = settingsState.get();
+  try {
+    settingsState.set({ ...original, showUnreadByDefault: true });
+    const { filter, applyFilterFromLocation } = await import(
+      `${storeUrl}?broken-location`
+    );
+    filter.set("starred");
+    applyFilterFromLocation({ href: "not a url" });
+    assert.equal(filter.get(), "starred");
+    applyFilterFromLocation(null);
+    assert.equal(filter.get(), "starred");
+  } finally {
+    settingsState.set(original);
+  }
+});

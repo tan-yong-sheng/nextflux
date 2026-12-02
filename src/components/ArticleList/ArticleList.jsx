@@ -12,6 +12,7 @@ import {
 } from "@/stores/articlesStore.js";
 import { useLiveQuery } from "dexie-react-hooks";
 import { loadArticlePage } from "@/services/articleService.js";
+import { countPendingRows } from "@/domain/articles/pendingCount.js";
 import { reconcileRecords } from "@/domain/sync/reconcileRecords.js";
 import { computed } from "nanostores";
 import { db } from "@/db/database.js";
@@ -107,18 +108,14 @@ const ArticleList = () => {
       ]),
     );
     const knownIds = new Set(previous.map(({ id }) => id));
-    // Pinned rows sit above the list for the whole session, so they are
-    // never "new": count only the rows below them.
-    const pinnedCount = result.pinnedCount ?? 0;
-    const firstKnownIndex = result.articles.findIndex(
-      ({ id }, index) => index >= pinnedCount && knownIds.has(id),
-    );
     setPendingCount(
-      !$atTop && previous.length
-        ? firstKnownIndex < 0
-          ? result.articles.length - pinnedCount
-          : firstKnownIndex - pinnedCount
-        : 0,
+      countPendingRows({
+        articles: result.articles,
+        knownIds,
+        pinnedCount: result.pinnedCount ?? 0,
+        atTop: $atTop,
+        previousCount: previous.length,
+      }),
     );
     let incoming = result.articles;
     if (!$atTop && previous.length) {

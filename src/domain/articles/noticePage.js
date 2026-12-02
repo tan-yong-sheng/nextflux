@@ -33,6 +33,5 @@ export async function loadNoticeArticlePage({
   });
   return {
     ...pinArticlesAtTop(prefix, pinned, { page, pageSize }),
-    pinnedCount: pinned.length,
   };
 }

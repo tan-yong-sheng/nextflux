@@ -87,3 +87,16 @@ test("the module seeds the pin from the link it was loaded with", async () => {
     else globalThis.location = original;
   }
 });
+
+test("a link naming the same entry twice pins it once", async () => {
+  const { noticeArticleIds, applyNoticeFromLocation } = await freshStore(
+    "duplicates",
+  );
+
+  applyNoticeFromLocation(
+    { href: "https://nextflux.example/?notice=9,9,4" },
+    recordingHistory(),
+  );
+
+  assert.deepEqual(noticeArticleIds.get(), [9, 4]);
+});

@@ -10,10 +10,12 @@ test("an unpinned page keeps the sorted window and its sentinel", () => {
   assert.deepEqual(pinArticlesAtTop(prefix, [], { page: 1, pageSize: 2 }), {
     articles: [article(1), article(2)],
     isMore: true,
+    pinnedCount: 0,
   });
   assert.deepEqual(pinArticlesAtTop(prefix, [], { page: 2, pageSize: 2 }), {
     articles: [article(3), article(4)],
     isMore: true,
+    pinnedCount: 0,
   });
 });
 

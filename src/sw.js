@@ -49,15 +49,19 @@ async function openNotificationTarget(data) {
 }
 
 // The app reads the `notice` pin from the link and strips it, so an open
-// window cannot pick up a new pin from the URL it already sits on: a link
-// that names entries always has to load. Any other link only navigates when
-// the window is somewhere else.
+// window cannot pick up a new pin from the URL it already sits on. The
+// current address is compared without its own `notice` parameter, while the
+// target keeps the one it names: a link that names entries therefore always
+// loads, and any other link only navigates when the window is somewhere else.
 function needsNavigation(clientUrl, target) {
-  const wanted = new URL(target);
-  if (wanted.searchParams.has("notice")) return true;
-  const current = new URL(clientUrl);
-  current.searchParams.delete("notice");
-  return current.href !== wanted.href;
+  try {
+    const current = new URL(clientUrl);
+    current.searchParams.delete("notice");
+    return current.href !== new URL(target).href;
+  } catch {
+    // An address the browser cannot parse is not the page the reader is on.
+    return true;
+  }
 }
 
 // A notification payload is data, not a destination: only a URL inside this
