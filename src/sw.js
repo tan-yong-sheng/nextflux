@@ -79,17 +79,15 @@ function isWithinScope(url, scopeUrl) {
 
 // The app reads the `notice` pin from the link and strips it, so an open
 // window cannot pick up a new pin from the URL it already sits on. The
-// current address is compared without its one-use `notice` and `filter`
-// parameters, while the target keeps the notice it names: a link that names
-// entries therefore always loads, and a pin-less link only navigates when the
-// window is somewhere else.
+// current address is compared without its one-use `notice` parameter, while
+// the target keeps the notice it names: a link that names entries therefore
+// always loads. A pin-less link still has to switch the filter when the
+// window is on another one, so filters are compared as they are.
 function needsNavigation(clientUrl, target) {
   try {
     const current = new URL(clientUrl);
     const next = new URL(target);
     current.searchParams.delete("notice");
-    current.searchParams.delete("filter");
-    next.searchParams.delete("filter");
     return current.href !== next.href;
   } catch {
     // An address the browser cannot parse is not the page the reader is on.

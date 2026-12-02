@@ -14,6 +14,7 @@ import {
   cleanupAccountData,
   LOGOUT_NOTICE_KEY,
 } from "../services/accountCleanup.js";
+import { takePostLoginPath } from "../lib/postLoginPath.js";
 
 export const accountsState = persistentAtom("accounts:v1", emptyAccounts, {
   encode: JSON.stringify,
@@ -65,17 +66,16 @@ function reloadSession(auth, force = false) {
   stopSession();
   let destination = "/";
   if (isAuthenticated(auth)) {
-    try {
-      const savedPath = sessionStorage.getItem("nextflux:post-login-path");
-      sessionStorage.removeItem("nextflux:post-login-path");
-      if (savedPath?.startsWith("/")) {
+    const savedPath = takePostLoginPath();
+    if (savedPath?.startsWith("/")) {
+      try {
         const resolved = new URL(savedPath, window.location.origin);
         if (resolved.origin === window.location.origin) {
           destination = `${resolved.pathname}${resolved.search}${resolved.hash}`;
         }
+      } catch {
+        // Fall back to the home page if URL parsing is unavailable.
       }
-    } catch {
-      // Fall back to the home page if storage or URL parsing is unavailable.
     }
   }
   window.location.replace(isAuthenticated(auth) ? destination : "/login");

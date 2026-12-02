@@ -164,7 +164,7 @@ test("a saved post-login path outside the app is ignored", async () => {
   const f = await fixture({ auth: JSON.stringify(auth) });
   f.sessionStorage.setItem(
     "nextflux:post-login-path",
-    "https://evil.example/?filter=unread",
+    "//evil.example/?filter=unread",
   );
   globalThis.fetch = async () => ({
     ok: true,

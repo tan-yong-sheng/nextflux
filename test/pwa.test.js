@@ -219,11 +219,11 @@ test("notification click loads a notice link so the pin applies", async () => {
   ]);
 });
 
-test("a link without a pin does not reload the page it already shows", async () => {
+test("a pin-less link switches the filter of an open window", async () => {
   const scope = "https://nextflux.example/";
   const navigated = [];
   const client = {
-    url: "https://nextflux.example/?filter=unread",
+    url: "https://nextflux.example/?filter=all",
     focus: async () => "focused",
     navigate: async (target) => {
       navigated.push(target);
@@ -231,17 +231,17 @@ test("a link without a pin does not reload the page it already shows", async () 
     },
   };
 
-  // A window that already handled a tap can still show a one-use filter link.
-  // Both addresses are compared without their notice and filter parameters.
+  // The app only reads the filter when it loads, so a window showing `all`
+  // must navigate to show the unread list a pin-less link asks for.
   assert.equal(
     await notificationClick({
       scope,
       windows: [client],
       url: "/?filter=unread",
     }),
-    "focused",
+    "focused-after-navigate",
   );
-  assert.deepEqual(navigated, []);
+  assert.deepEqual(navigated, ["https://nextflux.example/?filter=unread"]);
 });
 
 test("a notice link loads even over a window still carrying an older pin", async () => {
@@ -325,16 +325,23 @@ test("notification click never follows a URL outside the app scope", async () =>
 });
 
 test("notification click treats a sibling path as outside a subpath scope", async () => {
-  const scope = "https://nextflux.example/app/";
+  const scope = "https://nextflux.example/app";
   assert.equal(
     await notificationClick({ scope, windows: [], url: "/app2/?filter=unread" }),
-    "opened:https://nextflux.example/app/",
+    "opened:https://nextflux.example/app",
   );
 
+  const calls = [];
   const window = {
     url: "https://nextflux.example/app2/",
-    focus: async () => "wrong-window",
-    navigate: async () => "wrong-window",
+    focus: async () => {
+      calls.push("focus");
+      return "wrong-window";
+    },
+    navigate: async () => {
+      calls.push("navigate");
+      return "wrong-window";
+    },
   };
   assert.equal(
     await notificationClick({
@@ -342,8 +349,9 @@ test("notification click treats a sibling path as outside a subpath scope", asyn
       windows: [window],
       url: "/?filter=unread",
     }),
-    "opened:https://nextflux.example/app/",
+    "opened:https://nextflux.example/app",
   );
+  assert.deepEqual(calls, []);
 });
 
 test("notification click opens a new window when navigation resolves without a window", async () => {

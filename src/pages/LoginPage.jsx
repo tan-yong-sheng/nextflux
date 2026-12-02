@@ -14,6 +14,10 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { authState, sessionAccount, login } from "@/stores/authStore";
 import { isAuthenticated } from "@/domain/auth/accounts.js";
+import {
+  clearPostLoginPath,
+  savePostLoginPath,
+} from "@/lib/postLoginPath.js";
 import { Eye, EyeClosed } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -29,11 +33,7 @@ export default function LoginPage() {
   const [isVisible, setIsVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
-    try {
-      sessionStorage.removeItem("nextflux:post-login-path");
-    } catch {
-      // The login flow continues normally if session storage is unavailable.
-    }
+    clearPostLoginPath();
     if (isAuthenticated(authState.get()) && isAuthenticated(sessionAccount)) {
       navigate("/", { replace: true });
     }
@@ -66,14 +66,7 @@ export default function LoginPage() {
       const search = from?.search || "";
       const hash = from?.hash || "";
       if (from?.pathname && from.pathname !== "/login") {
-        try {
-          sessionStorage.setItem(
-            "nextflux:post-login-path",
-            `${from.pathname}${search}${hash}`,
-          );
-        } catch {
-          // The login flow continues normally if session storage is unavailable.
-        }
+        savePostLoginPath(`${from.pathname}${search}${hash}`);
       }
       await login(
         serverUrl,
@@ -82,11 +75,7 @@ export default function LoginPage() {
         authType === "token" ? token : "",
       );
     } catch (err) {
-      try {
-        sessionStorage.removeItem("nextflux:post-login-path");
-      } catch {
-        // The login flow continues normally if session storage is unavailable.
-      }
+      clearPostLoginPath();
       toast.error(err.message);
     } finally {
       setLoading(false);
