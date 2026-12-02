@@ -95,7 +95,7 @@ export async function getArticlesByPage(
 // feed and filter rules as the list they are pinned to, so an entry the reader
 // hid or already read never comes back through the notification. `bulkGet`
 // reads only the named rows instead of scanning the whole collection.
-export async function getArticlesByIds(ids, feedIds, filter = "all") {
+export async function getArticlesByIds(ids, feedIds = [], filter = "all") {
   const wanted = [
     ...new Set(
       ids
