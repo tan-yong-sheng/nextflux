@@ -67,7 +67,8 @@ class ModalErrorBoundary extends ReactComponent {
 
 // 弹窗只在第一次打开时才需要代码：挂载前先取好模块，打开时不再等待。
 // Save-Data 用户不做预取，只在实际打开时下载。
-function lazyModal(load) {
+// resets：这个弹窗自己用的上下文 atom，它没能挂载时由这里负责清掉。
+function lazyModal(load, resets = []) {
   return function LazyModal({ gate }) {
     const open = useStore(gate);
     const [mounted, setMounted] = useState(false);
@@ -115,10 +116,9 @@ function lazyModal(load) {
             setDead(true);
             // 空弹窗留在原地会挡住下一次打开：直接关掉，重开时重新尝试。
             gate.set(false);
-            // 弹窗没挂载过，它自己的关闭逻辑不会执行：清掉它用的上下文，
-            // 否则下一个弹窗可能读到上一个 feed/category。
-            currentFeedId.set(null);
-            currentCategoryId.set(null);
+            // 弹窗没挂载过，它自己的关闭逻辑不会执行：只清掉它自己用的上下文，
+            // 别动其他弹窗可能还在用的目标。
+            for (const atom of resets) atom.set(null);
             return;
           }
           retried.current = true;
@@ -154,12 +154,15 @@ const AddAccountModal = lazyModal(
 );
 const RenameModal = lazyModal(
   () => import("@/components/ArticleList/components/RenameModal.jsx"),
+  [currentCategoryId],
 );
 const UnsubscribeModal = lazyModal(
   () => import("@/components/ArticleList/components/UnsubscribeModal.jsx"),
+  [currentFeedId],
 );
 const EditFeedModal = lazyModal(
   () => import("@/components/ArticleList/components/EditFeedModal.jsx"),
+  [currentFeedId],
 );
 const SearchModal = lazyModal(
   () => import("@/components/Search/SearchModal.jsx"),
