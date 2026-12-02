@@ -17,6 +17,8 @@ import {
   addAccountModalOpen,
   addCategoryModalOpen,
   addFeedModalOpen,
+  currentCategoryId,
+  currentFeedId,
   discoverModalOpen,
   editFeedModalOpen,
   logoutModalOpen,
@@ -113,6 +115,10 @@ function lazyModal(load) {
             setDead(true);
             // 空弹窗留在原地会挡住下一次打开：直接关掉，重开时重新尝试。
             gate.set(false);
+            // 弹窗没挂载过，它自己的关闭逻辑不会执行：清掉它用的上下文，
+            // 否则下一个弹窗可能读到上一个 feed/category。
+            currentFeedId.set(null);
+            currentCategoryId.set(null);
             return;
           }
           retried.current = true;
