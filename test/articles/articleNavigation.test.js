@@ -19,6 +19,9 @@ test("closing an article under a settings deep link lands on the plain list", ()
   // Bare /settings opens the settings modal, so closing must not go there.
   assert.equal(getArticleClosePath("/settings/article/5"), "/");
   assert.equal(getArticleClosePath("/settings/article/5/"), "/");
+  // The router matches /Settings case-insensitively, so it is the settings
+  // route too and must not be used as the close destination.
+  assert.equal(getArticleClosePath("/Settings/article/5"), "/");
   // Every other list keeps its own base path.
   assert.equal(getArticleClosePath("/article/5"), "/");
   assert.equal(getArticleClosePath("/feed/2/article/5"), "/feed/2");

@@ -6,7 +6,10 @@ export function getArticleBasePath(pathname) {
 // 文章列表，但裸 /settings 会重新打开设置弹窗，所以退回普通列表 / 更好。
 export function getArticleClosePath(pathname) {
   const basePath = getArticleBasePath(pathname);
-  return basePath.replace(/\/+$/, "") === "/settings" ? "/" : basePath;
+  // React Router matches /settings case-insensitively, so compare lowered.
+  return basePath.replace(/\/+$/, "").toLowerCase() === "/settings"
+    ? "/"
+    : basePath;
 }
 
 export function getAdjacentArticle(articles, activeArticleId, direction) {

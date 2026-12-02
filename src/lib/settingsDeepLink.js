@@ -26,11 +26,13 @@ export const SETTINGS_TAB_IDS = [
  */
 export function resolveSettingsDeepLink(pathname, search) {
   const params = new URLSearchParams(search || "");
-  const isSettingsPath =
-    pathname === "/settings" || pathname.startsWith("/settings/");
+  // React Router matches routes case-insensitively, so /Settings is the
+  // settings route too; compare on the lowercased path.
+  const path = (pathname || "").toLowerCase();
+  const isSettingsPath = path === "/settings" || path.startsWith("/settings/");
   // `/settings/` is the root route with a trailing slash, not a nested page.
   const isNestedSettingsPath =
-    isSettingsPath && pathname.replace(/\/+$/, "") !== "/settings";
+    isSettingsPath && path.replace(/\/+$/, "") !== "/settings";
 
   const requested = isSettingsPath
     ? (params.get("tab") ?? params.get("settings"))

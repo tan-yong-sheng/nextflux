@@ -40,6 +40,15 @@ test("leaves the article view under the settings modal alone", () => {
   assert.equal(resolveSettingsDeepLink("/settings/article/5", "?tab=ai"), "ai");
 });
 
+test("matches the settings route case-insensitively like the router", () => {
+  // React Router matches /Settings to the settings route, so the resolver
+  // must treat it the same or the modal would never open.
+  assert.equal(resolveSettingsDeepLink("/Settings", "?tab=ai"), "ai");
+  assert.equal(resolveSettingsDeepLink("/SETTINGS", ""), "general");
+  assert.equal(resolveSettingsDeepLink("/Settings/", "?tab=backup"), "backup");
+  assert.equal(resolveSettingsDeepLink("/Settings/article/5", ""), null);
+});
+
 test("ignores a page that asks for nothing", () => {
   assert.equal(resolveSettingsDeepLink("/", ""), null);
   assert.equal(resolveSettingsDeepLink("/feed/3", ""), null);
