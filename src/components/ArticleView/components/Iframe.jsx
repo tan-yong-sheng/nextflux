@@ -13,6 +13,7 @@ const DEFAULT_SANDBOX =
 
 const Iframe = ({ domNode }) => {
   const [isLoading, setIsLoading] = useState(true);
+  const [blocked, setBlocked] = useState(false);
 
   const { iframeProps, finalSrc } = useMemo(() => {
     if (!domNode || domNode.type !== "tag" || domNode.name !== "iframe") {
@@ -51,7 +52,20 @@ const Iframe = ({ domNode }) => {
     return result;
   }, [domNode]);
 
-  if (!iframeProps || !finalSrc) {
+  // A cross-origin src can still end up on this app's origin: it may answer
+  // with a redirect here, or navigate itself here later. The sandbox grants
+  // allow-same-origin, so such a frame would share this app's origin and could
+  // read parent.document. contentDocument is readable only for a same-origin
+  // frame, so a non-null value means the embed must be dropped.
+  const handleLoad = (event) => {
+    if (event.currentTarget.contentDocument) {
+      setBlocked(true);
+      return;
+    }
+    setIsLoading(false);
+  };
+
+  if (!iframeProps || !finalSrc || blocked) {
     return null;
   }
 
@@ -67,10 +81,11 @@ const Iframe = ({ domNode }) => {
         {...iframeProps}
         // Remote embeds stay sandboxed, but a player needs to reach its own
         // origin (YouTube keeps its session and playback state in storage).
-        // allow-same-origin is safe here because isEmbeddableIframeSrc()
-        // rejects same-origin and non-http(s) frames, and a cross-origin
-        // frame stays on its own origin either way. `allow-fullscreen` is not a real
-        // sandbox token; fullscreen comes from the allowFullScreen attribute.
+        // allow-same-origin is safe because isEmbeddableIframeSrc() rejects
+        // same-origin and non-http(s) frames, and handleLoad drops any embed
+        // that redirects onto this app's origin. `allow-fullscreen` is not a
+        // real sandbox token; fullscreen comes from the allowFullScreen
+        // attribute.
         sandbox={DEFAULT_SANDBOX}
         className={cn(
           "w-full border-0",
@@ -78,7 +93,7 @@ const Iframe = ({ domNode }) => {
           "transition-opacity duration-300",
           iframeProps.className,
         )}
-        onLoad={() => setIsLoading(false)}
+        onLoad={handleLoad}
       />
     </div>
   );
