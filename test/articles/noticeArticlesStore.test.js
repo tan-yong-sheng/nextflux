@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+// Each case imports the module fresh: the store is module state.
+async function freshStore(caseName) {
+  return import(`../../src/stores/noticeArticlesStore.js?case=${caseName}`);
+}
+
+function recordingHistory() {
+  const rewritten = [];
+  return {
+    state: {},
+    rewritten,
+    replaceState(_state, _title, url) {
+      rewritten.push(String(url));
+    },
+  };
+}
+
+test("a notification link names the entries it announced, in order", async () => {
+  const { noticeArticleIds, applyNoticeFromLocation } = await freshStore("ids");
+  const history = recordingHistory();
+
+  applyNoticeFromLocation(
+    { href: "https://nextflux.example/?filter=unread&notice=9,4,1" },
+    history,
+  );
+
+  assert.deepEqual(noticeArticleIds.get(), [9, 4, 1]);
+  // The pin belongs to this session, not to the URL.
+  assert.deepEqual(history.rewritten, ["https://nextflux.example/?filter=unread"]);
+});
+
+test("a link without announced entries leaves the list unpinned", async () => {
+  const { noticeArticleIds, applyNoticeFromLocation } = await freshStore("none");
+
+  for (const href of [
+    "https://nextflux.example/",
+    "https://nextflux.example/?filter=unread",
+    "https://nextflux.example/?notice=",
+    "https://nextflux.example/?notice=abc,0,-2",
+  ]) {
+    applyNoticeFromLocation({ href }, recordingHistory());
+    assert.deepEqual(noticeArticleIds.get(), [], href);
+  }
+});
+
+test("a broken location or history never throws into the app", async () => {
+  const { noticeArticleIds, applyNoticeFromLocation } = await freshStore("broken");
+
+  applyNoticeFromLocation(null, null);
+  applyNoticeFromLocation({ href: "not a url" }, recordingHistory());
+  applyNoticeFromLocation(
+    { href: "https://nextflux.example/?notice=1,2" },
+    {
+      state: {},
+      replaceState() {
+        throw new Error("history is read-only");
+      },
+    },
+  );
+
+  assert.deepEqual(noticeArticleIds.get(), [1, 2]);
+});

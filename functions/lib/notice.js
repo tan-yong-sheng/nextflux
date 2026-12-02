@@ -7,8 +7,17 @@ import { scoreEntry } from "./profile.js";
 export const NOTICE_TITLE_LIMIT = 3;
 const TITLE_MAX_CHARS = 120;
 // A notice announces unread articles, so a tap opens the unread list. Those
-// entries are the newest ones, which puts them at the top of that list.
-export const NOTICE_URL = "/?filter=unread";
+// entries are the newest ones, which puts them at the top of that list; the
+// `notice` parameter names them so the app can pin them there even when the
+// list's own sort would place them lower.
+export function noticeUrl(ids = []) {
+  const announced = ids
+    .map((id) => Number(id))
+    .filter((id) => Number.isSafeInteger(id) && id > 0);
+  const params = new URLSearchParams({ filter: "unread" });
+  if (announced.length > 0) params.set("notice", announced.join(","));
+  return `/?${params.toString()}`;
+}
 
 function cleanTitle(value) {
   if (typeof value !== "string") return "";
@@ -44,12 +53,14 @@ export function buildNewEntriesNotice(
     .sort((a, b) => b.score - a.score);
   if (unread.length === 0) return null;
 
+  const titled = unread
+    .map(({ entry }) => ({ id: entry.id, title: cleanTitle(entry.title) }))
+    .filter(({ title }) => title);
+  const shown = titled.slice(0, maxTitles);
+
   return {
     count: unread.length,
-    titles: unread
-      .map(({ entry }) => cleanTitle(entry.title))
-      .filter(Boolean)
-      .slice(0, maxTitles),
-    url: NOTICE_URL,
+    titles: shown.map(({ title }) => title),
+    url: noticeUrl(shown.map(({ id }) => id)),
   };
 }

@@ -2,12 +2,14 @@ import {
   updateArticleFields,
   updateArticleStatuses,
   getArticlesByPage,
+  getArticlesByIds,
   getFeeds,
   getStarredCount,
   getUnreadCount,
 } from "@/db/storage.js";
 import { updateEntries } from "@/api/resources/entries.js";
 import { getArticleFeedIds } from "@/domain/articles/articleScope.js";
+import { pinArticlesAtTop } from "@/domain/articles/pinArticlesAtTop.js";
 
 const remoteUpdate = (operation) =>
   navigator.onLine ? operation() : Promise.resolve();
@@ -19,6 +21,7 @@ export async function loadArticlePage({
   pageSize,
   filter,
   settings,
+  noticeIds = [],
 }) {
   const storedFeeds = await getFeeds();
   const feedIds = getArticleFeedIds(storedFeeds, {
@@ -27,20 +30,22 @@ export async function loadArticlePage({
     showHiddenFeeds: settings.showHiddenFeeds,
   });
 
-  // Read the loaded prefix plus one sentinel; no full collection sort or count.
-  const articles = await getArticlesByPage(
+  // Entries a notification announced are pinned above the list they belong to.
+  const pinned = noticeIds.length
+    ? await getArticlesByIds(noticeIds, feedIds, filter)
+    : [];
+  // Read the loaded prefix plus one sentinel and one row per pinned entry; no
+  // full collection sort or count. The pinned rows are removed from the prefix
+  // again, so the page keeps its length.
+  const prefix = await getArticlesByPage(
     feedIds,
     filter,
     1,
-    page * pageSize + 1,
+    page * pageSize + pinned.length + 1,
     settings.sortDirection,
     settings.sortField,
   );
-  const isMore = articles.length > page * pageSize;
-  return {
-    articles: articles.slice((page - 1) * pageSize, page * pageSize),
-    isMore,
-  };
+  return pinArticlesAtTop(prefix, pinned, { page, pageSize });
 }
 
 export async function persistArticleStatus(article, status) {

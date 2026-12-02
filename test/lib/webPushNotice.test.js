@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  NOTICE_URL,
   buildNewEntriesNotice,
+  noticeUrl,
 } from "../../functions/lib/notice.js";
 import { normalizeProfile, scoreEntry } from "../../functions/lib/profile.js";
 
@@ -13,7 +13,7 @@ test("buildNewEntriesNotice summarises a new_entries payload", () => {
     event_type: "new_entries",
     entries: [entry(1), entry(2), entry(3), entry(4)],
   });
-  assert.deepEqual(notice, { count: 4, titles: ["Entry 1", "Entry 2", "Entry 3"], url: NOTICE_URL });
+  assert.deepEqual(notice, { count: 4, titles: ["Entry 1", "Entry 2", "Entry 3"], url: noticeUrl([1, 2, 3]) });
 });
 
 test("buildNewEntriesNotice ignores other event types and empty batches", () => {
@@ -73,7 +73,7 @@ test("buildNewEntriesNotice leaves out the feeds the device hides", () => {
     },
     { hiddenFeedIds: [7] },
   );
-  assert.deepEqual(notice, { count: 1, titles: ["Entry 2"], url: NOTICE_URL });
+  assert.deepEqual(notice, { count: 1, titles: ["Entry 2"], url: noticeUrl([2]) });
 });
 
 test("buildNewEntriesNotice returns nothing when the feed itself is hidden", () => {
@@ -97,7 +97,25 @@ test("buildNewEntriesNotice keeps visible entries when the webhook feed id diffe
     },
     { hiddenFeedIds: [7] },
   );
-  assert.deepEqual(notice, { count: 1, titles: ["Entry 1"], url: NOTICE_URL });
+  assert.deepEqual(notice, { count: 1, titles: ["Entry 1"], url: noticeUrl([1]) });
+});
+
+test("the link pins only the entries the notice names", () => {
+  const notice = buildNewEntriesNotice({
+    event_type: "new_entries",
+    entries: [entry(1, { title: "" }), entry(2), entry(3)],
+  });
+  assert.equal(notice.titles.length, 2);
+  assert.deepEqual(new URL(notice.url, "https://nextflux.example").searchParams.get("notice"), "2,3");
+});
+
+test("a notice without a usable id still opens the unread list", () => {
+  assert.equal(noticeUrl(), "/?filter=unread");
+  assert.equal(noticeUrl([0, -1, Number.NaN, "x"]), "/?filter=unread");
+  assert.equal(
+    new URL(noticeUrl([7]), "https://nextflux.example").searchParams.get("notice"),
+    "7",
+  );
 });
 
 test("buildNewEntriesNotice stays silent when every entry is muted", () => {

@@ -92,14 +92,22 @@ notification keeps working while the app is open. `sendTestPush()` returns
 ### Where a tap lands
 
 The payload carries the URL a tap opens, because the push service has no other
-way to name a page. A new-article notice points at `/?filter=unread`: the
-announced entries are the newest unread ones, so they sit at the top of that
-list. `buildNewEntriesNotice` owns that URL (`NOTICE_URL`).
+way to name a page. A new-article notice points at `/?filter=unread` and adds
+the announced entry ids as `notice=1,2,3`, for the entries it has titles for.
+`buildNewEntriesNotice` owns that URL (`noticeUrl`).
 
 `notificationclick` in `src/sw.js` navigates an app window that is already open
 and focuses it; focusing alone would leave the reader on whatever page was
 showing, which is what a bare `focus()` does. A window already on the target URL
 is only focused, so a tap cannot reload the app under the reader.
+
+The app reads the link once per page load
+(`src/stores/noticeArticlesStore.js`), drops the `notice` parameter from the URL,
+and pins those entries above the list. `pinArticlesAtTop` keeps the page below
+them full, so the pin costs no rows. The pin is read through the same feed and
+filter rules as the list, so an entry the reader hid or already read never comes
+back through the notification, and a notice whose entries have not synced yet
+simply pins nothing until the sync writes them.
 
 ## Configuration
 

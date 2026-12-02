@@ -44,6 +44,27 @@ export function getArticlesCount(feedIds, filter = "all") {
   return query.count();
 }
 
+// A Dexie collection is thenable, so this stays a plain function: an `async`
+// wrapper would resolve to the whole table instead of handing back the query.
+function selectArticles(
+  feedIds,
+  filter = "all",
+  sortDirection = "desc",
+  sortField = "published_at",
+) {
+  if (!feedIds.length) return null;
+  const feedIdSet = new Set(feedIds);
+  let collection = db.articles.orderBy(sortField);
+  if (sortDirection === "desc") collection = collection.reverse();
+  return collection.filter(
+    (article) =>
+      feedIdSet.has(article.feedId) &&
+      article.status !== "removed" &&
+      (filter !== "unread" || article.status === "unread") &&
+      (filter !== "starred" || article.starred === 1),
+  );
+}
+
 export async function getArticlesByPage(
   feedIds,
   filter = "all",
@@ -52,22 +73,34 @@ export async function getArticlesByPage(
   sortDirection = "desc",
   sortField = "published_at",
 ) {
-  if (!feedIds.length) return [];
-  const offset = (page - 1) * pageSize;
-  const feedIdSet = new Set(feedIds);
-  let collection = db.articles.orderBy(sortField);
-  if (sortDirection === "desc") collection = collection.reverse();
-  return collection
-    .filter(
-      (article) =>
-        feedIdSet.has(article.feedId) &&
-        article.status !== "removed" &&
-        (filter !== "unread" || article.status === "unread") &&
-        (filter !== "starred" || article.starred === 1),
-    )
-    .offset(offset)
+  const selection = selectArticles(
+    feedIds,
+    filter,
+    sortDirection,
+    sortField,
+  );
+  if (!selection) return [];
+  return selection
+    .offset((page - 1) * pageSize)
     .limit(pageSize)
     .toArray();
+}
+
+// A notification names the entries it announced. They are read under the same
+// feed and filter rules as the list they are pinned to, so an entry the reader
+// hid or already read never comes back through the notification.
+export async function getArticlesByIds(ids, feedIds, filter = "all") {
+  const wanted = new Set(ids.map(Number));
+  if (wanted.size === 0) return [];
+  const selection = selectArticles(feedIds, filter);
+  if (!selection) return [];
+  const found = await selection
+    .filter((article) => wanted.has(article.id))
+    .toArray();
+  // Keep the notification's own order: it lists the newest entry first.
+  return ids
+    .map((id) => found.find((article) => article.id === Number(id)))
+    .filter(Boolean);
 }
 
 export async function getArticleById(id) {

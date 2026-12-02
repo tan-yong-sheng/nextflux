@@ -24,6 +24,7 @@ import ArticleListHeader from "./components/ArticleListHeader";
 import ArticleListContent from "./components/ArticleListContent";
 import ArticleListFooter from "./components/ArticleListFooter";
 import { settingsState } from "@/stores/settingsStore.js";
+import { noticeArticleIds } from "@/stores/noticeArticlesStore.js";
 import { useIsMedium } from "@/hooks/use-mobile.jsx";
 import { reportError } from "@/lib/errors.js";
 import ArticleView from "@/components/ArticleView/ArticleView.jsx";
@@ -37,6 +38,7 @@ const ArticleList = () => {
   const $filter = useStore(filter);
   const $currentPage = useStore(currentPage);
   const $atTop = useStore(atTop);
+  const $noticeArticleIds = useStore(noticeArticleIds);
   const { sortDirection, sortField, showHiddenFeeds } = useStore(settingsState);
   const virtuosoRef = useRef(null);
   const isMedium = useIsMedium();
@@ -49,6 +51,7 @@ const ArticleList = () => {
     sortDirection,
     sortField,
     showHiddenFeeds,
+    $noticeArticleIds,
   ]);
   const previousScope = useRef(null);
   const result = useLiveQuery(async () => {
@@ -66,6 +69,7 @@ const ArticleList = () => {
           pageSize: $currentPage * 30,
           filter: $filter,
           settings: { sortDirection, sortField, showHiddenFeeds },
+          noticeIds: $noticeArticleIds,
         })),
       };
     } catch (error) {
@@ -80,6 +84,7 @@ const ArticleList = () => {
     sortDirection,
     sortField,
     showHiddenFeeds,
+    $noticeArticleIds,
     $currentPage,
   ]);
 
