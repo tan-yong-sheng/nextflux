@@ -28,7 +28,7 @@ import {
   requestNotificationPermission,
   supportsNotifications,
 } from "@/services/notificationService";
-import { sendTestPush, syncPushState } from "@/services/pushService";
+import { sendTestPush, pushEligible, syncPushState } from "@/services/pushService";
 import { toast } from "sonner";
 export default function General() {
   const {
@@ -43,6 +43,8 @@ export default function General() {
   } = useStore(settingsState);
   const { t } = useTranslation();
   const [testPushBusy, setTestPushBusy] = useState(false);
+  // Background push only pays off where the app is used away from the tab.
+  const backgroundPushAvailable = pushEligible();
   const toggleNotifications = async (checked) => {
     if (!checked) {
       updateSettings({ notifyNewArticles: false });
@@ -136,7 +138,11 @@ export default function General() {
         />
         <SwitchItem
           label={t("settings.general.notifyNewArticles")}
-          description={t("settings.general.notifyNewArticlesDescription")}
+          description={t(
+            backgroundPushAvailable
+              ? "settings.general.notifyNewArticlesDescription"
+              : "settings.general.notifyNewArticlesInAppOnly",
+          )}
           icon={
             <SettingIcon variant="default">
               <BellRing />
@@ -148,25 +154,27 @@ export default function General() {
           }
           onChange={toggleNotifications}
         />
-        {notifyNewArticles && notificationPermission() === "granted" && (
-          <div className="flex min-h-12 items-center justify-between gap-2 bg-secondary/60 px-2.5 py-2 dark:bg-secondary/30">
-            <div className="min-w-0">
-              <p className="text-sm">{t("settings.general.testNotification")}</p>
-              <p className="text-xs text-muted-foreground">
-                {t("settings.general.testNotificationHint")}
-              </p>
+        {backgroundPushAvailable &&
+          notifyNewArticles &&
+          notificationPermission() === "granted" && (
+            <div className="flex min-h-12 items-center justify-between gap-2 bg-secondary/60 px-2.5 py-2 dark:bg-secondary/30">
+              <div className="min-w-0">
+                <p className="text-sm">{t("settings.general.testNotification")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("settings.general.testNotificationHint")}
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={testPushBusy}
+                onClick={sendTestNotification}
+              >
+                {testPushBusy && <Spinner data-icon="inline-start" />}
+                {t("settings.general.testNotificationSend")}
+              </Button>
             </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={testPushBusy}
-              onClick={sendTestNotification}
-            >
-              {testPushBusy && <Spinner data-icon="inline-start" />}
-              {t("settings.general.testNotificationSend")}
-            </Button>
-          </div>
-        )}
+          )}
       </ItemWrapper>
       <ItemWrapper title={t("settings.general.feeds")}>
         <SwitchItem

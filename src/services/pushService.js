@@ -1,6 +1,8 @@
 import { sessionAccount } from "@/stores/authStore";
 import { reportError } from "@/lib/errors.js";
 import { decodeBase64Url } from "@/domain/push/vapidKey.js";
+import { subscriptionPlan } from "@/domain/push/subscriptionPlan.js";
+import { supportsBackgroundPush } from "@/domain/push/eligibility.js";
 import { hiddenFeedIds as hiddenFeedIdList } from "@/domain/notifications/hiddenFeeds.js";
 import { feeds, loadFeeds } from "@/stores/feedsStore.js";
 import { settingsState } from "@/stores/settingsStore.js";
@@ -22,6 +24,21 @@ export function supportsPush() {
     "PushManager" in window &&
     "Notification" in window
   );
+}
+
+/**
+ * True when background push is offered on this device.
+ *
+ * The browser must support the push APIs, and the app must be one that is
+ * used away from the tab: an installed application, or Android. A plain
+ * desktop browser keeps the in-app notice instead.
+ *
+ * This reads the platform only. Whether this deployment has a push backend at
+ * all is a separate question, answered when the device calls one: a static
+ * deployment serves no `/api/push/*` route.
+ */
+export function pushEligible() {
+  return supportsPush() && supportsBackgroundPush();
 }
 
 export function hasActivePushSubscription() {
@@ -114,16 +131,91 @@ export function awaitPushRegistration() {
 }
 
 /**
+ * The subscription this device already holds, if any.
+ *
+ * A device that subscribed before the gate, or a tab sharing the origin with
+ * an installed copy, still receives server pushes. Passing it to
+ * `subscriptionPlan` is what makes the device adopt it instead of reporting
+ * "unsupported".
+ */
+async function existingSubscription() {
+  if (!("serviceWorker" in navigator)) return null;
+  const registration = await navigator.serviceWorker.getRegistration();
+  return (await registration?.pushManager?.getSubscription?.()) ?? null;
+}
+
+/**
  * Subscribe this device and register the endpoint with the app's own server so
  * Miniflux webhooks can reach it. Safe to call on every start: an existing
  * subscription is reused and only re-sent to the server.
  */
 export async function subscribeToPush() {
-  if (!supportsPush()) return "unsupported";
-  if (Notification.permission !== "granted") return "denied";
+  // The gate stops creating a subscription; it does not revoke one that
+  // already exists. What that means on this device is decided up front, by a
+  // pure function, so no key fetch or subscribe call can happen first.
+  const eligible = pushEligible();
+  // Only an ineligible device can reach the adopt branch, so this lookup is
+  // skipped entirely where a subscription is going to be created anyway.
+  const existing = eligible ? null : await existingSubscription();
+  const plan = subscriptionPlan({
+    eligible,
+    permission:
+      typeof Notification === "undefined" ? "default" : Notification.permission,
+    hasSubscription: Boolean(existing),
+  });
+  if (plan === "unsupported") {
+    // Nothing is delivering here. A subscription adopted earlier may have been
+    // revoked since, and leaving it marked active would keep the local notice
+    // suppressed until a reload.
+    activeSubscription = null;
+    return "unsupported";
+  }
+  if (plan === "denied") {
+    // A subscription needs permission, so a denied device holds none: whatever
+    // was active before is gone.
+    activeSubscription = null;
+    return "denied";
+  }
+  if (plan === "adopt") {
+    // The subscription can outlive the server's record of it (a reset
+    // namespace, a redeploy, or a subscribe call that failed earlier), and it
+    // can outlive the VAPID key it was made with. Both are checked before the
+    // device is treated as delivering: registering it again refreshes the
+    // server's record, and a key mismatch means pushes would be signed with a
+    // key this subscription does not have, so the local notice is the honest
+    // answer. A stale subscription is left alone - the eligible copy sharing
+    // this origin replaces it on its own sync.
+    const key = await fetchVapidKey();
+    if (!key || !sameKey(existing.options?.applicationServerKey, decodeVapidKey(key))) {
+      activeSubscription = null;
+      return "unsupported";
+    }
+    try {
+      await postJson(SUBSCRIBE_PATH, {
+        ...existing.toJSON(),
+        hiddenFeedIds: await hiddenFeedIds(),
+      });
+    } catch (error) {
+      // A deployment with no push backend answers with the app shell instead
+      // of a result. That is an expected answer, not a fault worth logging on
+      // every start.
+      if (error?.message !== "push_endpoint_not_available") {
+        reportError(error, "notifications.push.adopt");
+      }
+      activeSubscription = null;
+      return "unsupported";
+    }
+    activeSubscription = existing;
+    return "subscribed";
+  }
 
   const registration = await currentRegistration();
-  if (!registration) return "unsupported";
+  if (!registration) {
+    // No service worker means no subscription can exist, so whatever was
+    // active before is gone.
+    activeSubscription = null;
+    return "unsupported";
+  }
 
   const key = await fetchVapidKey();
   let subscription = await registration.pushManager.getSubscription();
@@ -134,7 +226,11 @@ export async function subscribeToPush() {
     subscription = null;
   }
   if (!subscription) {
-    if (!key) return "unconfigured";
+    if (!key) {
+      // The deployment has no VAPID key, so nothing can be delivered.
+      activeSubscription = null;
+      return "unconfigured";
+    }
     subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: decodeVapidKey(key),
@@ -183,7 +279,7 @@ async function currentEndpoint() {
  * "sent" result proves delivery only; article detection is a separate path.
  */
 export async function sendTestPush() {
-  if (!supportsPush()) return "unsupported";
+  if (!pushEligible()) return "unsupported";
   try {
     // Enabling notifications registers this device in the background, so a
     // test sent too early would report "no subscribed devices" for a

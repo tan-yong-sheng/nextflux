@@ -23,8 +23,11 @@ import {
 initTheme();
 
 // An enabled setting also re-registers this device once an account is signed
-// in, covering key or endpoint changes.
-if (settingsState.get().notifyNewArticles && sessionAccount) void syncPushState(true);
+// in, covering key or endpoint changes. A device that cannot create a
+// subscription still runs this: it adopts one that already exists, so the
+// local notice stays quiet while the server is the one delivering.
+if (settingsState.get().notifyNewArticles && sessionAccount)
+  void syncPushState(true);
 
 createRoot(document.getElementById("root")).render(
   <TooltipProvider>
