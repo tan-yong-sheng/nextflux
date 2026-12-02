@@ -89,6 +89,18 @@ that push is unavailable on this deployment, and the sync-driven system
 notification keeps working while the app is open. `sendTestPush()` returns
 `unavailable` for exactly this case; it is not an error.
 
+### Where a tap lands
+
+The payload carries the URL a tap opens, because the push service has no other
+way to name a page. A new-article notice points at `/?filter=unread`: the
+announced entries are the newest unread ones, so they sit at the top of that
+list. `buildNewEntriesNotice` owns that URL (`NOTICE_URL`).
+
+`notificationclick` in `src/sw.js` navigates an app window that is already open
+and focuses it; focusing alone would leave the reader on whatever page was
+showing, which is what a bare `focus()` does. A window already on the target URL
+is only focused, so a tap cannot reload the app under the reader.
+
 ## Configuration
 
 The push backend needs these Cloudflare secrets and one binding:

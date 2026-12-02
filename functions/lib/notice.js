@@ -6,6 +6,9 @@ import { scoreEntry } from "./profile.js";
 
 export const NOTICE_TITLE_LIMIT = 3;
 const TITLE_MAX_CHARS = 120;
+// A notice announces unread articles, so a tap opens the unread list. Those
+// entries are the newest ones, which puts them at the top of that list.
+export const NOTICE_URL = "/?filter=unread";
 
 function cleanTitle(value) {
   if (typeof value !== "string") return "";
@@ -47,6 +50,6 @@ export function buildNewEntriesNotice(
       .map(({ entry }) => cleanTitle(entry.title))
       .filter(Boolean)
       .slice(0, maxTitles),
-    url: "/",
+    url: NOTICE_URL,
   };
 }

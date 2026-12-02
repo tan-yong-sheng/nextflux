@@ -38,3 +38,45 @@ test("without default unread, a fresh page starts with all", async () => {
     settingsState.set(original);
   }
 });
+
+test("a notification link applies the filter it named, once per page load", async () => {
+  const original = settingsState.get();
+  try {
+    settingsState.set({ ...original, showUnreadByDefault: false });
+    const { filter, applyFilterFromLocation } = await import(
+      `${storeUrl}?notice-unread`
+    );
+    assert.equal(filter.get(), "all");
+
+    applyFilterFromLocation({ href: "https://nextflux.example/?filter=unread" });
+    assert.equal(filter.get(), "unread");
+
+    // A later navigation inside the app must not undo the reader's choice.
+    applyFilterFromLocation({ href: "https://nextflux.example/settings" });
+    assert.equal(filter.get(), "unread");
+  } finally {
+    settingsState.set(original);
+  }
+});
+
+test("a link without a known filter leaves the stored default alone", async () => {
+  const original = settingsState.get();
+  try {
+    settingsState.set({ ...original, showUnreadByDefault: true });
+    const { filter, applyFilterFromLocation } = await import(
+      `${storeUrl}?notice-unknown`
+    );
+    for (const href of [
+      "https://nextflux.example/",
+      "https://nextflux.example/?filter=nonsense",
+      "https://nextflux.example/?filter=",
+    ]) {
+      applyFilterFromLocation({ href });
+      assert.equal(filter.get(), "unread", href);
+    }
+    applyFilterFromLocation(undefined);
+    assert.equal(filter.get(), "unread");
+  } finally {
+    settingsState.set(original);
+  }
+});

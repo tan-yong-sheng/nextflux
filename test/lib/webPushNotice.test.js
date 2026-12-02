@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildNewEntriesNotice } from "../../functions/lib/notice.js";
+import {
+  NOTICE_URL,
+  buildNewEntriesNotice,
+} from "../../functions/lib/notice.js";
 import { normalizeProfile, scoreEntry } from "../../functions/lib/profile.js";
 
 const entry = (id, extra = {}) => ({ id, status: "unread", title: `Entry ${id}`, ...extra });
@@ -10,7 +13,7 @@ test("buildNewEntriesNotice summarises a new_entries payload", () => {
     event_type: "new_entries",
     entries: [entry(1), entry(2), entry(3), entry(4)],
   });
-  assert.deepEqual(notice, { count: 4, titles: ["Entry 1", "Entry 2", "Entry 3"], url: "/" });
+  assert.deepEqual(notice, { count: 4, titles: ["Entry 1", "Entry 2", "Entry 3"], url: NOTICE_URL });
 });
 
 test("buildNewEntriesNotice ignores other event types and empty batches", () => {
@@ -70,7 +73,7 @@ test("buildNewEntriesNotice leaves out the feeds the device hides", () => {
     },
     { hiddenFeedIds: [7] },
   );
-  assert.deepEqual(notice, { count: 1, titles: ["Entry 2"], url: "/" });
+  assert.deepEqual(notice, { count: 1, titles: ["Entry 2"], url: NOTICE_URL });
 });
 
 test("buildNewEntriesNotice returns nothing when the feed itself is hidden", () => {
@@ -94,7 +97,7 @@ test("buildNewEntriesNotice keeps visible entries when the webhook feed id diffe
     },
     { hiddenFeedIds: [7] },
   );
-  assert.deepEqual(notice, { count: 1, titles: ["Entry 1"], url: "/" });
+  assert.deepEqual(notice, { count: 1, titles: ["Entry 1"], url: NOTICE_URL });
 });
 
 test("buildNewEntriesNotice stays silent when every entry is muted", () => {

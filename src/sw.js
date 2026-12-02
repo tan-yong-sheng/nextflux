@@ -14,21 +14,32 @@ self.addEventListener("push", (event) => {
   if (notice) event.waitUntil(showPushNotice(notice));
 });
 
-// Tapping a notification focuses an existing tab or opens the app.
+// Tapping a notification lands on the page the payload names. An app window
+// that is already open is navigated there: focusing alone would leave the
+// reader on whatever page happened to be showing.
 self.addEventListener("notificationclick", (event) => {
   event.notification?.close?.();
-  const url = event.notification?.data?.url || "/";
-  event.waitUntil(
-    self.clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((clients) => {
-        const existing = clients.find((client) =>
-          client.url.startsWith(self.registration.scope),
-        );
-        return existing ? existing.focus() : self.clients.openWindow(url);
-      }),
-  );
+  event.waitUntil(openNotificationTarget(event.notification?.data?.url));
 });
+
+async function openNotificationTarget(url) {
+  const scope = self.registration.scope;
+  const target = new URL(url || "/", scope).href;
+  const windows = await self.clients.matchAll({
+    type: "window",
+    includeUncontrolled: true,
+  });
+  const existing = windows.find((client) => client.url.startsWith(scope));
+  if (!existing) return self.clients.openWindow(target);
+  if (existing.url === target) return existing.focus();
+  try {
+    const navigated = await existing.navigate(target);
+    return (navigated || existing).focus();
+  } catch {
+    // A window that refuses navigation still comes to the front.
+    return existing.focus();
+  }
+}
 
 self.addEventListener("activate", (event) => {
   // Remove the offline shell created by earlier Nextflux releases. Limit the
