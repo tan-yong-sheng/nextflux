@@ -179,7 +179,8 @@ const loadedFonts = new Set();
 const loadingFonts = new Map();
 
 const FONT_ORIGINS = [
-  { origin: "https://fonts.googleapis.com", crossOrigin: false },
+  // 样式表用 crossOrigin="anonymous" 请求，preconnect 必须一致才能复用连接。
+  { origin: "https://fonts.googleapis.com", crossOrigin: true },
   { origin: "https://fonts.gstatic.com", crossOrigin: true },
 ];
 let fontOriginsPreconnected = false;
@@ -226,7 +227,9 @@ export function loadFont(fontFamily) {
   }
 
   // 提前建立到 Google Fonts 的连接，避免请求时多一次 DNS/TLS 往返
-  ensureFontOrigins();
+  if (config.url.startsWith("https://fonts.googleapis.com/")) {
+    ensureFontOrigins();
+  }
 
   // 创建加载 Promise
   const loadPromise = new Promise((resolve, reject) => {
