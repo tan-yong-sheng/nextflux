@@ -42,19 +42,35 @@ function AISummarySlot({ articleId }) {
   const retried = useRef(false);
   const firstRun = useRef(true);
   const hasSummary = Boolean(summaries[articleId]);
+  const lastArticle = useRef(articleId);
+  const wasLoading = useRef(false);
+  const hadSummary = useRef(false);
 
-  // 换文章、或同一篇文章重新触发摘要时重置重试预算：一次瞬时失败不该让
-  // 后面的文章都没有摘要，也不该让用户再点一次摘要却毫无反应。
+  // 换文章、或同一篇文章重新发起摘要请求时重置重试预算：setSummaryError
+  // 和随后的 setSummaryLoading 都不会让 summaries[articleId] 消失，所以只看
+  // hasSummary 无法发现重试；要盯 loading 的 false->true 边沿。一次瞬时失败
+  // 不该让后面的文章都没有摘要，也不该让用户再点一次摘要却毫无反应。
   useEffect(() => {
+    const summary = summaries[articleId];
+    const nowLoading = Boolean(summary?.loading);
+    const started = nowLoading && !wasLoading.current;
+    const appeared = Boolean(summary) && !hadSummary.current;
+    const articleChanged = lastArticle.current !== articleId;
+    lastArticle.current = articleId;
+    wasLoading.current = nowLoading;
+    hadSummary.current = Boolean(summary);
     if (firstRun.current) {
       firstRun.current = false;
       return;
     }
-    if (!hasSummary) return;
+    if (!summary) return;
+    if (!articleChanged && !started && !appeared) return;
+    // 边界还健康时不重置：否则每次发起摘要都会多建一个 lazy 组件。
+    if (!retried.current) return;
     retried.current = false;
     setComponent(lazy(loadAISummary));
     setAttempt((n) => n + 1);
-  }, [articleId, hasSummary]);
+  }, [articleId, summaries]);
 
   if (!hasSummary) return null;
   return (
