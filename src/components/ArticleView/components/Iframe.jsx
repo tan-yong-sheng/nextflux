@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils.js";
+import { mapIframeAttribs } from "./iframeAttribs.js";
 
 // A same-origin iframe can reach this app's DOM through the sandbox
 // (allow-same-origin + allow-scripts), so never embed one.
@@ -31,8 +32,8 @@ const Iframe = ({ domNode }) => {
 
     // 添加默认的 referrerpolicy
     const attribs = {
-      ...otherAttribs,
-      referrerpolicy: "strict-origin-when-cross-origin",
+      ...mapIframeAttribs(otherAttribs),
+      referrerPolicy: "strict-origin-when-cross-origin",
     };
 
     // 判断是否为 Bilibili iframe
