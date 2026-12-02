@@ -116,10 +116,9 @@ export async function getArticlesByIds(ids, feedIds = [], filter = "all") {
       found.set(article.id, article);
     }
   }
-  // Keep the notification's own order: it lists the newest entry first.
-  return ids
-    .map((id) => found.get(Number(id)))
-    .filter(Boolean);
+  // Keep the notification's own order, once per entry: it lists the newest
+  // entry first, and a repeated id must not pin the same row twice.
+  return wanted.map((id) => found.get(id)).filter(Boolean);
 }
 
 export async function getArticleById(id) {
