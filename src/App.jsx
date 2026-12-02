@@ -53,7 +53,7 @@ class ModalErrorBoundary extends ReactComponent {
   }
 
   componentDidCatch(error) {
-    reportError(error, "lazyModal.chunkLoad");
+    reportError(error, "lazyModal.error");
     this.props.onError?.();
   }
 
@@ -65,16 +65,30 @@ class ModalErrorBoundary extends ReactComponent {
 
 // 弹窗只在第一次打开时才需要代码：挂载前先取好模块，打开时不再等待。
 // Save-Data 用户不做预取，只在实际打开时下载。
-function lazyModal(load, name) {
+function lazyModal(load) {
   return function LazyModal({ gate }) {
     const open = useStore(gate);
     const [mounted, setMounted] = useState(false);
-    // React 会缓存失败的 lazy 结果，重新打开时需要一个新的 lazy 组件。
+    // React 会缓存失败的 lazy 结果：重试和重新打开都要换一个新的 lazy 组件。
     const [Component, setComponent] = useState(() => lazy(load));
+    // 边界按 attempt 重挂，重试时给它一个干净的状态。
+    const [attempt, setAttempt] = useState(0);
+    // 重试也失败就先不渲染，避免在后台反复重试；重新打开时再试一次。
+    const [dead, setDead] = useState(false);
     const retried = useRef(false);
+    const wasOpen = useRef(false);
     useEffect(() => {
-      if (open) setMounted(true);
-    }, [open]);
+      const reopened = open && !wasOpen.current;
+      wasOpen.current = open;
+      if (!open) return;
+      setMounted(true);
+      retried.current = false;
+      if (reopened && dead) {
+        setDead(false);
+        setComponent(lazy(load));
+        setAttempt((n) => n + 1);
+      }
+    }, [open, dead]);
     useEffect(() => {
       if (mounted || navigator.connection?.saveData) return undefined;
       // 预取失败不应该产生未处理的 rejection，真正渲染时再报错。
@@ -88,15 +102,22 @@ function lazyModal(load, name) {
       const timer = setTimeout(prefetch, 3000);
       return () => clearTimeout(timer);
     }, [mounted]);
+    if (dead) return null;
     if (!open && !mounted) return null;
     return (
       <ModalErrorBoundary
-        key={name}
+        key={attempt}
         onError={() => {
           // 只重试一次：网络长期不可用时不要陷入重试循环。
-          if (retried.current) return;
+          if (retried.current) {
+            setDead(true);
+            // 空弹窗留在原地会挡住下一次打开：直接关掉，重开时重新尝试。
+            gate.set(false);
+            return;
+          }
           retried.current = true;
           setComponent(lazy(load));
+          setAttempt((n) => n + 1);
         }}
       >
         <Suspense fallback={null}>
@@ -109,42 +130,33 @@ function lazyModal(load, name) {
 
 const SettingsModal = lazyModal(
   () => import("@/components/Settings/Settings.jsx"),
-  "settings",
 );
 const AddFeedModal = lazyModal(
   () => import("@/components/FeedList/components/AddFeedModal.jsx"),
-  "addFeed",
 );
 const DiscoverModal = lazyModal(
   () => import("@/components/FeedList/components/DiscoverModal.jsx"),
 );
 const AddCategoryModal = lazyModal(
   () => import("@/components/FeedList/components/AddCategoryModal.jsx"),
-  "addCategory",
 );
 const LogoutModal = lazyModal(
   () => import("@/components/FeedList/components/LogoutModal.jsx"),
-  "logout",
 );
 const AddAccountModal = lazyModal(
   () => import("@/components/FeedList/components/AddAccountModal.jsx"),
-  "addAccount",
 );
 const RenameModal = lazyModal(
   () => import("@/components/ArticleList/components/RenameModal.jsx"),
-  "rename",
 );
 const UnsubscribeModal = lazyModal(
   () => import("@/components/ArticleList/components/UnsubscribeModal.jsx"),
-  "unsubscribe",
 );
 const EditFeedModal = lazyModal(
   () => import("@/components/ArticleList/components/EditFeedModal.jsx"),
-  "editFeed",
 );
 const SearchModal = lazyModal(
   () => import("@/components/Search/SearchModal.jsx"),
-  "search",
 );
 
 // Store changes used by global effects should not rerender the application shell.
