@@ -254,3 +254,12 @@ test("a long author name survives normalization, an absurd one is dropped", () =
   assert.equal(scoreEntry({ author: longName }, profile), 0);
   assert.equal(scoreEntry({ author: absurdName }, profile), 1);
 });
+
+test("noticeUrl caps the announced ids at the titles the notice can show", () => {
+  // The client pins at most NOTICE_TITLE_LIMIT entries, so a longer list is
+  // cut here instead of being dropped silently on the other side.
+  assert.equal(
+    new URL(noticeUrl([1, 2, 3, 4, 5]), "https://nextflux.example").searchParams.get("notice"),
+    "1,2,3",
+  );
+});

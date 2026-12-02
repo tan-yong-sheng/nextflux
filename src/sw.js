@@ -19,21 +19,25 @@ self.addEventListener("push", (event) => {
 // reader on whatever page happened to be showing.
 self.addEventListener("notificationclick", (event) => {
   event.notification?.close?.();
-  event.waitUntil(openNotificationTarget(event.notification?.data?.url));
+  event.waitUntil(openNotificationTarget(event.notification?.data));
 });
 
-async function openNotificationTarget(url) {
+async function openNotificationTarget(data) {
   const scope = self.registration.scope;
-  const target = notificationTarget(url, new URL(scope));
+  const scopeUrl = new URL(scope);
   const windows = await self.clients.matchAll({
     type: "window",
     includeUncontrolled: true,
   });
   const existing = windows.find((client) => client.url.startsWith(scope));
+  // A test push proves delivery only: it never navigates an open window.
+  if (data?.test === true) {
+    if (existing) return existing.focus();
+    return self.clients.openWindow(scopeUrl.href);
+  }
+  const target = notificationTarget(data?.url, scopeUrl);
   if (!existing) return self.clients.openWindow(target);
-  // The app strips `notice` from the address bar once it has read it, so a
-  // second tap on the same notification must not reload the page it landed on.
-  if (samePageIgnoringNotice(existing.url, target)) return existing.focus();
+  if (!needsNavigation(existing.url, target)) return existing.focus();
   try {
     const navigated = await existing.navigate(target);
     return (navigated || existing).focus();
@@ -42,6 +46,18 @@ async function openNotificationTarget(url) {
     // tab - still gets the reader to the announced page in a new window.
     return self.clients.openWindow(target);
   }
+}
+
+// The app reads the `notice` pin from the link and strips it, so an open
+// window cannot pick up a new pin from the URL it already sits on: a link
+// that names entries always has to load. Any other link only navigates when
+// the window is somewhere else.
+function needsNavigation(clientUrl, target) {
+  const wanted = new URL(target);
+  if (wanted.searchParams.has("notice")) return true;
+  const current = new URL(clientUrl);
+  current.searchParams.delete("notice");
+  return current.href !== wanted.href;
 }
 
 // A notification payload is data, not a destination: only a URL inside this
@@ -58,18 +74,6 @@ function notificationTarget(url, scopeUrl) {
     target.origin === scopeUrl.origin &&
     target.pathname.startsWith(scopeUrl.pathname);
   return insideScope ? target.href : scopeUrl.href;
-}
-
-function samePageIgnoringNotice(clientUrl, target) {
-  try {
-    const current = new URL(clientUrl);
-    const wanted = new URL(target);
-    current.searchParams.delete("notice");
-    wanted.searchParams.delete("notice");
-    return current.href === wanted.href;
-  } catch {
-    return false;
-  }
 }
 
 self.addEventListener("activate", (event) => {
@@ -162,7 +166,7 @@ function showPushNotice(notice) {
     tag: notice.test ? "nextflux:test" : "nextflux:new-articles",
     // A new batch replaces the previous notice and still alerts the reader.
     renotify: true,
-    data: { url: notice.url },
+    data: { url: notice.url, test: notice.test },
   });
 }
 

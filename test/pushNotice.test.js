@@ -59,7 +59,7 @@ test("a push always raises a system notification, even with a visible tab", asyn
   assert.equal(posted.length, 0);
   assert.equal(shown.length, 1);
   assert.equal(shown[0][0], "2 new articles");
-  assert.deepEqual(JSON.parse(JSON.stringify(shown[0][1].data)), { url: "/" });
+  assert.deepEqual(JSON.parse(JSON.stringify(shown[0][1].data)), { url: "/", test: false });
 });
 
 test("a push without a visible tab raises a system notification", async () => {
@@ -85,7 +85,7 @@ test("a push without a visible tab raises a system notification", async () => {
   assert.equal(shown.length, 1);
   assert.equal(shown[0][0], "3 new articles");
   assert.equal(shown[0][1].body, "One · Two");
-  assert.deepEqual(JSON.parse(JSON.stringify(shown[0][1].data)), { url: "/" });
+  assert.deepEqual(JSON.parse(JSON.stringify(shown[0][1].data)), { url: "/", test: false });
 });
 
 test("push titles follow the browser language with an English fallback", async () => {

@@ -73,3 +73,17 @@ test("a broken location or history never throws into the app", async () => {
 
   assert.deepEqual(noticeArticleIds.get(), [1, 2]);
 });
+
+test("the module seeds the pin from the link it was loaded with", async () => {
+  const original = globalThis.location;
+  globalThis.location = {
+    href: "https://nextflux.example/?filter=unread&notice=9,4",
+  };
+  try {
+    const { noticeArticleIds } = await freshStore("seeded");
+    assert.deepEqual(noticeArticleIds.get(), [9, 4]);
+  } finally {
+    if (original === undefined) delete globalThis.location;
+    else globalThis.location = original;
+  }
+});

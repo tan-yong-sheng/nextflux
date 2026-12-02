@@ -14,9 +14,13 @@ const TITLE_MAX_CHARS = 120;
 // deployments inside their own path. src/domain/notifications/
 // newArticleNotice.js builds the same shape for the in-app notice.
 export function noticeUrl(ids = []) {
+  // The client pins at most NOTICE_TITLE_LIMIT entries
+  // (src/stores/noticeArticlesStore.js), so a longer list is cut here too
+  // rather than dropped silently on the other side.
   const announced = ids
     .map((id) => Number(id))
-    .filter((id) => Number.isSafeInteger(id) && id > 0);
+    .filter((id) => Number.isSafeInteger(id) && id > 0)
+    .slice(0, NOTICE_TITLE_LIMIT);
   const params = new URLSearchParams({ filter: "unread" });
   if (announced.length > 0) params.set("notice", announced.join(","));
   return `?${params.toString()}`;

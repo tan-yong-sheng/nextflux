@@ -82,3 +82,20 @@ test("a link without a known filter leaves the reader's choice alone", async () 
     settingsState.set(original);
   }
 });
+
+test("the module seeds the filter from the link it was loaded with", async () => {
+  const originalSettings = settingsState.get();
+  const originalLocation = globalThis.location;
+  try {
+    settingsState.set({ ...originalSettings, showUnreadByDefault: false });
+    globalThis.location = {
+      href: "https://nextflux.example/?filter=starred",
+    };
+    const { filter } = await import(`${storeUrl}?seeded-starred`);
+    assert.equal(filter.get(), "starred");
+  } finally {
+    settingsState.set(originalSettings);
+    if (originalLocation === undefined) delete globalThis.location;
+    else globalThis.location = originalLocation;
+  }
+});

@@ -102,14 +102,18 @@ has titles for. `buildNewEntriesNotice` owns that URL (`noticeUrl` in
 
 `notificationclick` in `src/sw.js` navigates an app window that is already open
 and focuses it; focusing alone would leave the reader on whatever page was
-showing, which is what a bare `focus()` does. A window already on the target
-page is only focused, and the comparison ignores the `notice` parameter the
-app strips once it has read it, so a second tap cannot reload the app under
-the reader. A window that refuses navigation falls back to opening a new one,
-and a payload URL outside the worker's scope falls back to the app root.
+showing, which is what a bare `focus()` does. A link that names entries
+(`notice=`) always loads: the app reads the pin from the URL and strips it, so
+an open window cannot apply a new pin from the address it already shows. Any
+other link only navigates when the window is somewhere else, and an identical
+URL is only focused. A test notification never navigates an open window - it
+focuses it, or opens the app root when nothing is open. A window that refuses
+navigation falls back to opening a new one, and a payload URL outside the
+worker's scope falls back to the app root.
 
 The app reads the link once per page load
-(`src/stores/noticeArticlesStore.js`), drops the `notice` parameter from the URL,
+(`src/stores/noticeArticlesStore.js`), drops the `notice` and `filter`
+parameters from the URL,
 and pins those entries above the list. `pinArticlesAtTop` keeps the page below
 them full, so the pin costs no rows. The pin is read through the same feed and
 filter rules as the list, so an entry the reader hid or already read never comes

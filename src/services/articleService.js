@@ -9,7 +9,7 @@ import {
 } from "@/db/storage.js";
 import { updateEntries } from "@/api/resources/entries.js";
 import { getArticleFeedIds } from "@/domain/articles/articleScope.js";
-import { pinArticlesAtTop } from "@/domain/articles/pinArticlesAtTop.js";
+import { loadNoticeArticlePage } from "@/domain/articles/noticePage.js";
 
 const remoteUpdate = (operation) =>
   navigator.onLine ? operation() : Promise.resolve();
@@ -31,22 +31,34 @@ export async function loadArticlePage({
   });
 
   // Entries a notification announced are pinned above the list they belong to.
-  const pinned = noticeIds.length
-    ? await getArticlesByIds(noticeIds, feedIds, filter)
-    : [];
-  // The pinned entries are excluded from the list itself, so the loaded prefix
-  // plus one sentinel row is exact: no slack per pinned entry, and no pinned
-  // row can reappear at its natural position on a later page.
-  const prefix = await getArticlesByPage(
+  return loadNoticeArticlePage({
+    noticeIds,
     feedIds,
     filter,
-    1,
-    page * pageSize + 1,
-    settings.sortDirection,
-    settings.sortField,
-    new Set(pinned.map(({ id }) => id)),
-  );
-  return pinArticlesAtTop(prefix, pinned, { page, pageSize });
+    page,
+    pageSize,
+    sortDirection: settings.sortDirection,
+    sortField: settings.sortField,
+    readPinned: (ids, scopeFeedIds, scopeFilter) =>
+      getArticlesByIds(ids, scopeFeedIds, scopeFilter),
+    readPrefix: ({
+      feedIds: scopeFeedIds,
+      filter: scopeFilter,
+      pageSize: prefixSize,
+      sortDirection: direction,
+      sortField: field,
+      excludeIds,
+    }) =>
+      getArticlesByPage(
+        scopeFeedIds,
+        scopeFilter,
+        1,
+        prefixSize,
+        direction,
+        field,
+        excludeIds,
+      ),
+  });
 }
 
 export async function persistArticleStatus(article, status) {

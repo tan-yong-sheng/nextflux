@@ -107,14 +107,17 @@ const ArticleList = () => {
       ]),
     );
     const knownIds = new Set(previous.map(({ id }) => id));
-    const firstKnownIndex = result.articles.findIndex(({ id }) =>
-      knownIds.has(id),
+    // Pinned rows sit above the list for the whole session, so they are
+    // never "new": count only the rows below them.
+    const pinnedCount = result.pinnedCount ?? 0;
+    const firstKnownIndex = result.articles.findIndex(
+      ({ id }, index) => index >= pinnedCount && knownIds.has(id),
     );
     setPendingCount(
       !$atTop && previous.length
         ? firstKnownIndex < 0
-          ? result.articles.length
-          : firstKnownIndex
+          ? result.articles.length - pinnedCount
+          : firstKnownIndex - pinnedCount
         : 0,
     );
     let incoming = result.articles;

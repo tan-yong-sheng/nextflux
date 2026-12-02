@@ -26,7 +26,12 @@ export const filter = atom(
 // a notification tap does - reaches here; in-app navigation keeps the reader's
 // own selection.
 export function applyFilterFromLocation(location = globalThis.location) {
-  const search = new URL(location?.href ?? "http://localhost/").searchParams;
+  let search;
+  try {
+    search = new URL(location?.href ?? "http://localhost/").searchParams;
+  } catch {
+    return;
+  }
   const value = search.get("filter");
   if (!FILTERS.includes(value) || filter.get() === value) return;
   filter.set(value);
