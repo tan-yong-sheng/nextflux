@@ -63,7 +63,22 @@ function reloadSession(auth, force = false) {
     return;
   transitioning = true;
   stopSession();
-  window.location.replace(isAuthenticated(auth) ? "/" : "/login");
+  let destination = "/";
+  if (isAuthenticated(auth)) {
+    try {
+      const savedPath = sessionStorage.getItem("nextflux:post-login-path");
+      sessionStorage.removeItem("nextflux:post-login-path");
+      if (savedPath?.startsWith("/")) {
+        const resolved = new URL(savedPath, window.location.origin);
+        if (resolved.origin === window.location.origin) {
+          destination = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+        }
+      }
+    } catch {
+      // Fall back to the home page if storage or URL parsing is unavailable.
+    }
+  }
+  window.location.replace(isAuthenticated(auth) ? destination : "/login");
 }
 authState.listen((auth) => reloadSession(auth));
 

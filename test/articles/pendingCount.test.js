@@ -71,3 +71,14 @@ test("a row that arrives below a known one is not counted", () => {
   });
   assert.equal(count, 0);
 });
+
+test("when no previously loaded row remains, unknown older rows are not all counted", () => {
+  const count = countPendingRows({
+    articles: [article(9), article(8)],
+    knownIds: new Set([7]),
+    pinnedCount: 0,
+    atTop: false,
+    previousCount: 1,
+  });
+  assert.equal(count, 0);
+});

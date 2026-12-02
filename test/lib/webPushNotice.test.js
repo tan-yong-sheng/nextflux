@@ -255,6 +255,22 @@ test("a long author name survives normalization, an absurd one is dropped", () =
   assert.equal(scoreEntry({ author: absurdName }, profile), 1);
 });
 
+test("buildNewEntriesNotice caps titles to the number the link can pin", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [1, 2, 3, 4, 5].map((id) => entry(id)),
+    },
+    { maxTitles: 10 },
+  );
+
+  assert.equal(notice.titles.length, 3);
+  assert.equal(
+    new URL(notice.url, "https://nextflux.example").searchParams.get("notice"),
+    "1,2,3",
+  );
+});
+
 test("noticeUrl caps the announced ids at the titles the notice can show", () => {
   // The client pins at most NOTICE_TITLE_LIMIT entries, so a longer list is
   // cut here instead of being dropped silently on the other side.

@@ -50,8 +50,7 @@ export function applyNoticeFromLocation(
     return;
   }
   const raw = url.searchParams.get("notice");
-  if (raw === null) return;
-  const ids = parseNoticeIds(raw);
+  const ids = raw === null ? [] : parseNoticeIds(raw);
   if (ids.length > 0 && !sameIds(noticeArticleIds.get(), ids)) {
     noticeArticleIds.set(ids);
   }

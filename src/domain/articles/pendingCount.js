@@ -1,6 +1,6 @@
-// How many rows arrived above the reader. The pinned rows of a notification
-// sit above the list for the whole session, so they are never "new": they are
-// skipped when looking for the first known row and left out of the count.
+// The pending badge cannot tell whether unknown rows are genuinely new or
+// older rows that were never displayed. With no known anchor, report zero
+// rather than potentially counting the whole list as new.
 
 /**
  * @param articles the rows the list now holds, pinned rows first
@@ -21,6 +21,6 @@ export function countPendingRows({
   const firstKnownIndex = articles.findIndex(
     ({ id }, index) => index >= pinnedCount && knownIds.has(id),
   );
-  if (firstKnownIndex < 0) return Math.max(articles.length - pinnedCount, 0);
+  if (firstKnownIndex < 0) return 0;
   return Math.max(firstKnownIndex - pinnedCount, 0);
 }

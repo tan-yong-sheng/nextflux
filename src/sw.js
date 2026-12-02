@@ -29,18 +29,21 @@ async function openNotificationTarget(data) {
     type: "window",
     includeUncontrolled: true,
   });
-  const existing = windows.find((client) => client.url.startsWith(scope));
+  const existing = windows.find((client) => isWithinScope(client.url, scopeUrl));
   // A test push proves delivery only: it never navigates an open window.
   if (data?.test === true) {
-    if (existing) return existing.focus();
+    if (existing) return focusOrOpen(existing, scopeUrl.href);
     return self.clients.openWindow(scopeUrl.href);
   }
   const target = notificationTarget(data?.url, scopeUrl);
   if (!existing) return self.clients.openWindow(target);
-  if (!needsNavigation(existing.url, target)) return existing.focus();
+  if (!needsNavigation(existing.url, target)) return focusOrOpen(existing, target);
   try {
     const navigated = await existing.navigate(target);
-    return (navigated || existing).focus();
+    // A navigation that resolved to no window did not commit, so the old page
+    // is still showing: open the target instead of focusing it.
+    if (!navigated) return self.clients.openWindow(target);
+    return await focusOrOpen(navigated, target);
   } catch {
     // A window that refuses navigation - an uncontrolled WebAPK, a closing
     // tab - still gets the reader to the announced page in a new window.
@@ -48,16 +51,46 @@ async function openNotificationTarget(data) {
   }
 }
 
+// Focusing a window the reader closed between matchAll and the click rejects;
+// the tap still has to land somewhere.
+function focusOrOpen(client, target) {
+  return Promise.resolve()
+    .then(() => client.focus())
+    .catch(() => self.clients.openWindow(target));
+}
+
+// A window belongs to this app only inside the registration scope. A bare
+// prefix check would claim a sibling path such as /app2/ for a scope of /app.
+function isWithinScope(url, scopeUrl) {
+  try {
+    const candidate = new URL(url);
+    if (candidate.origin !== scopeUrl.origin) return false;
+    const base = scopeUrl.pathname.endsWith("/")
+      ? scopeUrl.pathname
+      : `${scopeUrl.pathname}/`;
+    return (
+      candidate.pathname === scopeUrl.pathname ||
+      candidate.pathname.startsWith(base)
+    );
+  } catch {
+    return false;
+  }
+}
+
 // The app reads the `notice` pin from the link and strips it, so an open
 // window cannot pick up a new pin from the URL it already sits on. The
-// current address is compared without its own `notice` parameter, while the
-// target keeps the one it names: a link that names entries therefore always
-// loads, and any other link only navigates when the window is somewhere else.
+// current address is compared without its one-use `notice` and `filter`
+// parameters, while the target keeps the notice it names: a link that names
+// entries therefore always loads, and a pin-less link only navigates when the
+// window is somewhere else.
 function needsNavigation(clientUrl, target) {
   try {
     const current = new URL(clientUrl);
+    const next = new URL(target);
     current.searchParams.delete("notice");
-    return current.href !== new URL(target).href;
+    current.searchParams.delete("filter");
+    next.searchParams.delete("filter");
+    return current.href !== next.href;
   } catch {
     // An address the browser cannot parse is not the page the reader is on.
     return true;
@@ -73,11 +106,9 @@ function notificationTarget(url, scopeUrl) {
   } catch {
     // An unparsable URL falls through to the scope root below.
   }
-  const insideScope =
-    target &&
-    target.origin === scopeUrl.origin &&
-    target.pathname.startsWith(scopeUrl.pathname);
-  return insideScope ? target.href : scopeUrl.href;
+  return target && isWithinScope(target.href, scopeUrl)
+    ? target.href
+    : scopeUrl.href;
 }
 
 self.addEventListener("activate", (event) => {

@@ -44,6 +44,7 @@ test("a link cannot pin more entries than the notice showed", async () => {
 
 test("a link without announced entries leaves the list unpinned", async () => {
   const { noticeArticleIds, applyNoticeFromLocation } = await freshStore("none");
+  const history = recordingHistory();
 
   for (const href of [
     "https://nextflux.example/",
@@ -51,8 +52,14 @@ test("a link without announced entries leaves the list unpinned", async () => {
     "https://nextflux.example/?notice=",
     "https://nextflux.example/?notice=abc,0,-2",
   ]) {
-    applyNoticeFromLocation({ href }, recordingHistory());
+    history.rewritten.length = 0;
+    applyNoticeFromLocation({ href }, history);
     assert.deepEqual(noticeArticleIds.get(), [], href);
+    assert.deepEqual(
+      history.rewritten,
+      ["https://nextflux.example/"],
+      `a link without ids should still remove the one-use filter: ${href}`,
+    );
   }
 });
 

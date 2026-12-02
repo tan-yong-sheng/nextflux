@@ -222,7 +222,7 @@ test("notification click loads a notice link so the pin applies", async () => {
 test("a link without a pin does not reload the page it already shows", async () => {
   const scope = "https://nextflux.example/";
   const navigated = [];
-  const window = {
+  const client = {
     url: "https://nextflux.example/?filter=unread",
     focus: async () => "focused",
     navigate: async (target) => {
@@ -231,8 +231,14 @@ test("a link without a pin does not reload the page it already shows", async () 
     },
   };
 
+  // A window that already handled a tap can still show a one-use filter link.
+  // Both addresses are compared without their notice and filter parameters.
   assert.equal(
-    await notificationClick({ scope, windows: [window], url: "/?filter=unread" }),
+    await notificationClick({
+      scope,
+      windows: [client],
+      url: "/?filter=unread",
+    }),
     "focused",
   );
   assert.deepEqual(navigated, []);
@@ -316,6 +322,60 @@ test("notification click never follows a URL outside the app scope", async () =>
       url,
     );
   }
+});
+
+test("notification click treats a sibling path as outside a subpath scope", async () => {
+  const scope = "https://nextflux.example/app/";
+  assert.equal(
+    await notificationClick({ scope, windows: [], url: "/app2/?filter=unread" }),
+    "opened:https://nextflux.example/app/",
+  );
+
+  const window = {
+    url: "https://nextflux.example/app2/",
+    focus: async () => "wrong-window",
+    navigate: async () => "wrong-window",
+  };
+  assert.equal(
+    await notificationClick({
+      scope,
+      windows: [window],
+      url: "/?filter=unread",
+    }),
+    "opened:https://nextflux.example/app/",
+  );
+});
+
+test("notification click opens a new window when navigation resolves without a window", async () => {
+  const scope = "https://nextflux.example/";
+  const opened = [];
+  const source = await readFile(new URL("../src/sw.js", import.meta.url), "utf8");
+  const events = new Map();
+  runInNewContext(source, {
+    self: {
+      __WB_MANIFEST: [],
+      registration: { scope },
+      clients: {
+        matchAll: async () => [{
+          url: `${scope}settings`,
+          focus: async () => "old-page",
+          navigate: async () => null,
+        }],
+        openWindow: async (target) => opened.push(target),
+      },
+      addEventListener: (type, handler) => events.set(type, handler),
+      skipWaiting: () => {},
+    },
+    URL,
+    caches: { keys: async () => [], delete: async () => {} },
+  });
+  let result;
+  events.get("notificationclick")({
+    notification: { close: () => {}, data: { url: "/?filter=unread" } },
+    waitUntil: (promise) => { result = promise; },
+  });
+  await result;
+  assert.deepEqual(opened, ["https://nextflux.example/?filter=unread"]);
 });
 
 test("notification click resolves a query-only target inside a subpath scope", async () => {

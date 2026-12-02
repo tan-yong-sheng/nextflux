@@ -6,10 +6,10 @@ import { scoreEntry } from "./profile.js";
 
 export const NOTICE_TITLE_LIMIT = 3;
 const TITLE_MAX_CHARS = 120;
-// A notice announces unread articles, so a tap opens the unread list. Those
-// entries are the newest ones, which puts them at the top of that list; the
-// `notice` parameter names them so the app can pin them there even when the
-// list's own sort would place them lower. The URL is query-only: the service
+// A notice announces unread articles, so a tap opens the unread list. The
+// `notice` parameter names the entries it showed so the app can pin them to
+// the top of that list, whatever order the list itself sorts them into. The
+// URL is query-only: the service
 // worker resolves it against the app's scope, which also keeps subpath
 // deployments inside their own path. src/domain/notifications/
 // newArticleNotice.js builds the same shape for the in-app notice.
@@ -63,11 +63,18 @@ export function buildNewEntriesNotice(
   const titled = unread
     .map(({ entry }) => ({ id: entry.id, title: cleanTitle(entry.title) }))
     .filter(({ title }) => title);
-  const shown = titled.slice(0, maxTitles);
+  // The link can pin at most NOTICE_TITLE_LIMIT entries, so a notice never
+  // shows more titles than a tap is able to pin.
+  const limit = Math.min(
+    Math.max(Math.trunc(Number(maxTitles)) || 0, 0),
+    NOTICE_TITLE_LIMIT,
+  );
+  const shown = titled.slice(0, limit);
+  const pinnedIds = shown.map(({ id }) => id);
 
   return {
     count: unread.length,
     titles: shown.map(({ title }) => title),
-    url: noticeUrl(shown.map(({ id }) => id)),
+    url: noticeUrl(pinnedIds),
   };
 }

@@ -12,7 +12,6 @@ import {
 import { SidebarProvider } from "@/components/ui/sidebar.jsx";
 import { authState } from "@/stores/authStore.js";
 import { startAutoSync, stopAutoSync } from "@/stores/syncStore.js";
-import { applyFilterFromLocation } from "@/stores/articleFilterStore.js";
 import { applyNoticeFromLocation } from "@/stores/noticeArticlesStore.js";
 import { settingsState } from "@/stores/settingsStore.js";
 import {
@@ -188,7 +187,6 @@ function AppEffects() {
   // A notification tap opens the list on the filter its link names and pins
   // the entries it announced above that list.
   useEffect(() => {
-    applyFilterFromLocation();
     applyNoticeFromLocation();
   }, []);
 
