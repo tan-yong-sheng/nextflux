@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildSignals,
+  countSignals,
+  hasEnoughSignal,
+  mediaFraction,
+  rankChronological,
   rankForYou,
   toMs,
   tokenize,
@@ -140,12 +144,13 @@ test("rankForYou skips read, starred and removed articles", () => {
   );
 });
 
-test("rankForYou keeps only articles that match a signal", () => {
+test("rankForYou ranks topic matches above unrelated headlines", () => {
   const signals = buildSignals({
     articles: [article({ id: 1, starred: 1, title: "SQLite WAL mode" })],
   });
   const ranked = rankForYou({
     signals,
+    now: Date.parse("2024-01-02T00:00:00Z"),
     articles: [
       article({ id: 20, title: "Cooking pasta at home" }),
       article({ id: 21, title: "Advanced SQLite tuning" }),
@@ -154,9 +159,155 @@ test("rankForYou keeps only articles that match a signal", () => {
 
   assert.deepEqual(
     ranked.map((item) => item.article.id),
-    [21],
+    [21, 20],
   );
   assert.deepEqual(ranked[0].reasons, [{ type: "topic", term: "sqlite" }]);
+});
+
+test("rankForYou drops articles from feeds that are muted either way", () => {
+  const signals = buildSignals({
+    articles: [article({ id: 1, starred: 1, title: "SQLite WAL mode" })],
+  });
+  const feedStates = new Map([
+    [7, { hideGlobally: true, disabled: false }],
+    [8, { hideGlobally: false, disabled: true }],
+  ]);
+  const ranked = rankForYou({
+    signals,
+    feedStates,
+    articles: [
+      article({ id: 70, feedId: 7, title: "Advanced SQLite tuning" }),
+      article({ id: 80, feedId: 8, title: "Advanced SQLite tuning" }),
+      article({ id: 90, feedId: 9, title: "Advanced SQLite tuning" }),
+    ],
+  });
+
+  assert.deepEqual(
+    ranked.map((item) => item.article.id),
+    [90],
+  );
+});
+
+test("rankForYou demotes an article seen but never opened", () => {
+  const signals = buildSignals({
+    articles: [article({ id: 1, starred: 1, title: "SQLite WAL mode" })],
+  });
+  const engagement = new Map([
+    [
+      "https://example.com/skipped",
+      {
+        openedAt: null,
+        dwellMs: 0,
+        impressions: 3,
+        lastImpressionAt: Date.parse("2024-01-01T12:00:00Z"),
+      },
+    ],
+  ]);
+  const ranked = rankForYou({
+    signals,
+    engagement,
+    now: Date.parse("2024-01-02T00:00:00Z"),
+    articles: [
+      article({
+        id: 30,
+        url: "https://example.com/skipped",
+        title: "Advanced SQLite tuning",
+      }),
+      article({
+        id: 31,
+        url: "https://example.com/fresh",
+        title: "Advanced SQLite tuning",
+      }),
+    ],
+  });
+
+  assert.deepEqual(
+    ranked.map((item) => item.article.id),
+    [31, 30],
+  );
+});
+
+test("rankForYou excludes articles whose author or tag is muted", () => {
+  const signals = buildSignals({
+    articles: [article({ id: 1, starred: 1, title: "SQLite WAL mode" })],
+  });
+  const suppressions = new Map([
+    ["author:Jane", { key: "author:Jane", kind: "author" }],
+    ["tag:rust", { key: "tag:rust", kind: "tag" }],
+  ]);
+  const ranked = rankForYou({
+    signals,
+    suppressions,
+    now: Date.parse("2024-01-02T00:00:00Z"),
+    articles: [
+      article({ id: 70, title: "Advanced SQLite tuning", author: "Jane" }),
+      article({ id: 71, title: "Advanced SQLite tuning", tags: ["rust"] }),
+      article({ id: 72, title: "Advanced SQLite tuning", author: "John", tags: ["sqlite"] }),
+    ],
+  });
+
+  assert.deepEqual(
+    ranked.map((item) => item.article.id),
+    [72],
+  );
+});
+
+test("rankForYou discounts the content class the reader already consumes", () => {
+  const signals = buildSignals({
+    articles: [
+      article({ id: 1, status: "read" }),
+      article({ id: 2, status: "read" }),
+      article({ id: 3, status: "read" }),
+    ],
+  });
+  // Three read prose pieces and no media, so the prose discount is 1/2 while
+  // the media discount stays 1.
+  const ranked = rankForYou({
+    signals,
+    now: Date.parse("2024-01-02T00:00:00Z"),
+    articles: [
+      article({ id: 40, title: "Unrelated headline" }),
+      article({
+        id: 41,
+        title: "Unrelated headline",
+        enclosures: [{ mime_type: "audio/mpeg", media_progression: 0 }],
+      }),
+    ],
+  });
+
+  assert.deepEqual(
+    ranked.map((item) => item.article.id),
+    [41, 40],
+  );
+});
+
+test("rankForYou spreads near-identical titles apart", () => {
+  const signals = buildSignals({
+    articles: [
+      article({ id: 1, starred: 1, title: "SQLite WAL mode" }),
+      article({ id: 2, status: "read", feedId: 5 }),
+    ],
+  });
+  const copies = [50, 51, 52, 53, 54].map((id) =>
+    article({ id, title: "Advanced SQLite tuning" }),
+  );
+  const ranked = rankForYou({
+    signals,
+    now: Date.parse("2024-01-02T00:00:00Z"),
+    articles: [
+      ...copies,
+      article({ id: 60, feedId: 5, title: "Cooking pasta at home" }),
+    ],
+  });
+
+  // One SQLite copy leads, then the fewer-similarity article, then the rest of
+  // the copies: near-duplicates do not stack at the top of the list.
+  assert.equal(ranked[0].article.title, "Advanced SQLite tuning");
+  assert.equal(ranked[1].article.id, 60);
+  assert.deepEqual(
+    ranked.slice(2).map((item) => item.article.title),
+    ["Advanced SQLite tuning", "Advanced SQLite tuning", "Advanced SQLite tuning", "Advanced SQLite tuning"],
+  );
 });
 
 test("rankForYou falls back to recency when no unread article matches", () => {
@@ -272,4 +423,86 @@ test("rankForYou returns nothing without signals", () => {
     rankForYou({ articles: [article({ id: 60 })] }),
     [],
   );
+});
+
+test("mediaFraction is a clamped share of the enclosure progress", () => {
+  assert.equal(
+    mediaFraction(
+      article({ reading_time: 10, enclosures: [{ media_progression: 300 }] }),
+    ),
+    0.5,
+  );
+  assert.equal(
+    mediaFraction(
+      article({ reading_time: 10, enclosures: [{ media_progression: 9999 }] }),
+    ),
+    1,
+  );
+  assert.equal(
+    mediaFraction(
+      article({ reading_time: 10, enclosures: [{ media_progression: 0 }] }),
+    ),
+    0,
+  );
+});
+
+test("mediaFraction treats unknown duration as complete once played", () => {
+  assert.equal(
+    mediaFraction(article({ reading_time: 0, enclosures: [{ media_progression: 5 }] })),
+    1,
+  );
+  assert.equal(
+    mediaFraction(article({ reading_time: 0, enclosures: [{ media_progression: 0 }] })),
+    0,
+  );
+  assert.equal(mediaFraction(article({ enclosures: [] })), 0);
+});
+
+test("countSignals counts stars, shares, completed media and opens", () => {
+  const summary = countSignals({
+    articles: [
+      article({ id: 1, starred: 1 }),
+      article({ id: 2, share_code: "abc" }),
+      article({
+        id: 3,
+        reading_time: 10,
+        enclosures: [{ media_progression: 600 }],
+      }),
+      article({ id: 4 }),
+    ],
+    openedCount: 2,
+  });
+
+  assert.deepEqual(summary, {
+    starred: 1,
+    shared: 1,
+    mediaCompleted: 1,
+    opened: 2,
+    signalCount: 5,
+  });
+  assert.equal(hasEnoughSignal(summary.signalCount), true);
+});
+
+test("hasEnoughSignal gates below the threshold", () => {
+  assert.equal(hasEnoughSignal(4), false);
+  assert.equal(hasEnoughSignal(5), true);
+  assert.equal(hasEnoughSignal(5, 10), false);
+});
+
+test("rankChronological returns unread articles newest first", () => {
+  const ranked = rankChronological({
+    articles: [
+      article({ id: 1, published_at: "2024-01-01T00:00:00Z" }),
+      article({ id: 2, published_at: "2024-03-01T00:00:00Z" }),
+      article({ id: 3, status: "read", published_at: "2024-04-01T00:00:00Z" }),
+      article({ id: 4, starred: 1, published_at: "2024-05-01T00:00:00Z" }),
+    ],
+  });
+
+  assert.deepEqual(
+    ranked.map((item) => item.article.id),
+    [2, 1],
+  );
+  assert.equal(ranked[0].score, 0);
+  assert.deepEqual(ranked[0].reasons, []);
 });

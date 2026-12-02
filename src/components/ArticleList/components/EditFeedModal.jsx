@@ -60,6 +60,7 @@ export default function EditFeedModal() {
     title: "",
     category_id: "",
     hide_globally: false,
+    disabled: false,
     crawler: false,
     scraper_rules: "",
     keeplist_rules: "",
@@ -74,6 +75,7 @@ export default function EditFeedModal() {
           title: feed.title,
           category_id: feed.categoryId,
           hide_globally: feed.hide_globally,
+          disabled: feed.disabled,
           crawler: feed.crawler,
           scraper_rules: feed.scraper_rules,
           keeplist_rules: feed.keeplist_rules,
@@ -94,6 +96,7 @@ export default function EditFeedModal() {
           title: feed.title,
           category_id: feed.categoryId,
           hide_globally: feed.hide_globally,
+          disabled: feed.disabled,
           crawler: feed.crawler,
           scraper_rules: feed.scraper_rules,
           keeplist_rules: feed.keeplist_rules,
@@ -298,6 +301,27 @@ export default function EditFeedModal() {
                         </FieldLabel>
                         <FieldDescription>
                           {t("feed.feedHideDescription")}
+                        </FieldDescription>
+                      </FieldContent>
+                    </Field>
+                    <Field orientation="horizontal">
+                      <Checkbox
+                        value="disabled"
+                        checked={formData.disabled}
+                        onCheckedChange={(value) =>
+                          setFormData({
+                            ...formData,
+                            disabled: value,
+                          })
+                        }
+                        id="disabled"
+                      />
+                      <FieldContent>
+                        <FieldLabel htmlFor="disabled">
+                          {t("feed.feedDisable")}
+                        </FieldLabel>
+                        <FieldDescription>
+                          {t("feed.feedDisableDescription")}
                         </FieldDescription>
                       </FieldContent>
                     </Field>

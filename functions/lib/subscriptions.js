@@ -4,6 +4,7 @@
 // webhook fans out to exactly the devices of the user whose feed refreshed.
 
 import { toHex } from "./signature.js";
+import { normalizeProfile } from "./profile.js";
 
 const STORAGE_PREFIX = "subscriptions:v1";
 const MAX_SUBSCRIPTIONS = 20;
@@ -133,7 +134,13 @@ export async function listSubscriptionsForDelivery(env, userId) {
     .slice(0, MAX_SUBSCRIPTIONS);
 }
 
-export async function saveSubscription(env, userId, subscription, hiddenFeedIds = []) {
+export async function saveSubscription(
+  env,
+  userId,
+  subscription,
+  hiddenFeedIds = [],
+  profile = null,
+) {
   const key = await subscriptionKey(userId, subscription.endpoint);
   const existing = await listSubscriptions(env, userId);
   const replaces = existing.some((item) => item.endpoint === subscription.endpoint);
@@ -155,6 +162,7 @@ export async function saveSubscription(env, userId, subscription, hiddenFeedIds 
     JSON.stringify({
       ...subscription,
       hiddenFeedIds: normalizeHiddenFeedIds(hiddenFeedIds),
+      profile: normalizeProfile(profile),
       savedAt: Date.now(),
     }),
   );

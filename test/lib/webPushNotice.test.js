@@ -95,3 +95,53 @@ test("buildNewEntriesNotice keeps visible entries when the webhook feed id diffe
   );
   assert.deepEqual(notice, { count: 1, titles: ["Entry 1"], url: "/" });
 });
+
+test("buildNewEntriesNotice stays silent when every entry is muted", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [entry(1, { author: "Jane" }), entry(2, { tags: ["rust"] })],
+    },
+    {
+      profile: { mutedAuthors: ["jane"], mutedTags: ["Rust"], topics: [] },
+    },
+  );
+  assert.equal(notice, null);
+});
+
+test("buildNewEntriesNotice keeps only entries its topics match", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        entry(1, { title: "SQLite WAL mode deep dive" }),
+        entry(2, { title: "Weekly pasta recipe" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["sqlite"] } },
+  );
+  assert.equal(notice.count, 1);
+  assert.deepEqual(notice.titles, ["SQLite WAL mode deep dive"]);
+});
+
+test("buildNewEntriesNotice orders titles by topic matches", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        entry(1, { title: "sqlite release notes" }),
+        entry(2, { title: "sqlite and wal tuning" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["sqlite", "wal"] } },
+  );
+  assert.deepEqual(notice.titles, ["sqlite and wal tuning", "sqlite release notes"]);
+});
+
+test("buildNewEntriesNotice keeps every entry without a profile", () => {
+  const notice = buildNewEntriesNotice(
+    { event_type: "new_entries", entries: [entry(1), entry(2)] },
+    { profile: null },
+  );
+  assert.equal(notice.count, 2);
+});

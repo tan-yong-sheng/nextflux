@@ -2,6 +2,10 @@ import { sessionAccount } from "@/stores/authStore";
 import { reportError } from "@/lib/errors.js";
 import { decodeBase64Url } from "@/domain/push/vapidKey.js";
 import { subscriptionPlan } from "@/domain/push/subscriptionPlan.js";
+import {
+  buildPushProfile,
+  pushProfilePayload,
+} from "@/domain/push/pushProfile.js";
 import { supportsBackgroundPush } from "@/domain/push/eligibility.js";
 import { hiddenFeedIds as hiddenFeedIdList } from "@/domain/notifications/hiddenFeeds.js";
 import { feeds, loadFeeds } from "@/stores/feedsStore.js";
@@ -68,6 +72,18 @@ async function hiddenFeedIds() {
     feeds.get(),
     settingsState.get().showHiddenFeeds,
   );
+}
+
+// The derived ranking profile, refreshed on every subscription write so a
+// mute made since the last sync reaches the push backend without a manual
+// re-subscribe.
+async function pushProfile() {
+  try {
+    return pushProfilePayload(await buildPushProfile());
+  } catch {
+    // A profile is an optimization, never a reason to fail a subscription.
+    return pushProfilePayload(null);
+  }
 }
 
 async function postJson(path, body, { keepalive = false } = {}) {
@@ -194,6 +210,7 @@ export async function subscribeToPush() {
       await postJson(SUBSCRIBE_PATH, {
         ...existing.toJSON(),
         hiddenFeedIds: await hiddenFeedIds(),
+        profile: await pushProfile(),
       });
     } catch (error) {
       // A deployment with no push backend answers with the app shell instead
@@ -242,6 +259,7 @@ export async function subscribeToPush() {
     // The webhook payload does not say which feeds the reader hides, so the
     // device reports them and the server leaves those entries out.
     hiddenFeedIds: await hiddenFeedIds(),
+    profile: await pushProfile(),
   });
   activeSubscription = subscription;
   return "subscribed";
@@ -259,6 +277,7 @@ export async function syncPushHiddenFeeds() {
     await postJson(SUBSCRIBE_PATH, {
       ...subscription.toJSON(),
       hiddenFeedIds: await hiddenFeedIds(),
+      profile: await pushProfile(),
     });
     return "subscribed";
   } catch (error) {

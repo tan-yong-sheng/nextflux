@@ -5,6 +5,7 @@ import {
   normalizeSubscription,
   saveSubscription,
 } from "../../lib/subscriptions.js";
+import { normalizeProfile } from "../../lib/profile.js";
 
 export async function onRequestPost({ request, env }) {
   const auth = await requireMinifluxUser(request, env);
@@ -19,6 +20,7 @@ export async function onRequestPost({ request, env }) {
     auth.user.id,
     subscription,
     normalizeHiddenFeedIds(body.hiddenFeedIds),
+    normalizeProfile(body.profile),
   );
 
   return json({ ok: true });

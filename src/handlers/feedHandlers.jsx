@@ -18,3 +18,22 @@ export const handleRefresh = (feedId) => {
     },
   );
 };
+
+// Miniflux accepts a partial feed update, so only `disabled` is sent: the
+// server keeps every other field it already has.
+export const handleToggleFeedDisabled = (feed) => {
+  if (!feed?.id) return;
+  const disabled = !feed.disabled;
+
+  return toast.promise(
+    (async () => {
+      await minifluxAPI.updateFeed(feed.id, { disabled });
+      await forceSync();
+    })(),
+    {
+      loading: i18next.t("common.loading"),
+      success: i18next.t("common.success"),
+      error: i18next.t("common.error"),
+    },
+  );
+};
