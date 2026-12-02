@@ -74,8 +74,7 @@ const menuItems = [
   },
 ];
 
-// 设置标签 id 白名单：深链接校验用（Settings.jsx 与 App.jsx 共用）
-export const SETTINGS_TAB_IDS = menuItems.map((item) => item.id);
+// 设置标签 id 白名单在 src/lib/settingsDeepLink.js，这里从那里共用。
 
 // 移动设备菜单列表内容
 function MenuList({ onSelect, highlightedTab = "general" }) {
@@ -282,6 +281,9 @@ function DesktopSettings() {
     if (!value) {
       setActiveTab("general");
       settingsTab.set("general");
+      // Clear the request too, so a later mobile open starts at the menu
+      // instead of jumping to the tab this deep link asked for.
+      settingsRequestedTab.set(null);
     }
   };
   return (

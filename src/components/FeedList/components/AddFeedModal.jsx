@@ -134,6 +134,9 @@ export default function AddFeedModal() {
         const response = await fetch(
           `https://itunes.apple.com/search?term=${encodeURIComponent(searchQuery)}&entity=podcast&limit=20`,
         );
+        if (!response.ok) {
+          throw new Error(`Podcast search failed: ${response.status}`);
+        }
         const data = await response.json();
 
         feeds = (data.results || [])
@@ -159,6 +162,8 @@ export default function AddFeedModal() {
     } catch (e) {
       if (e.response?.status === 404) {
         toast.error(t("search.searchResultsPlaceholder"));
+      } else {
+        toast.error(t("common.error"));
       }
       setResults([]);
     } finally {

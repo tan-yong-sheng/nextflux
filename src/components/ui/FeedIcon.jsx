@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { iconService } from "@/services/iconService.js";
 import { reportError } from "@/lib/errors.js";
 
-const FeedIcon = ({ feedId, url = null }) => {
+const FeedIcon = ({ feedId, url = null, iconUrl = null }) => {
   const { feedIconShape, useGrayIcon } = useStore(settingsState);
   const [error, setError] = useState(false);
   const [isBlurry, setIsBlurry] = useState(false);
@@ -35,6 +35,11 @@ const FeedIcon = ({ feedId, url = null }) => {
     setIconData(null);
     const loadIcon = async () => {
       try {
+        if (iconUrl) {
+          setIconData(iconUrl);
+          return;
+        }
+
         if (feedId) {
           const icon = await iconService.load(feedId);
           if (cancelled) return;
@@ -63,7 +68,7 @@ const FeedIcon = ({ feedId, url = null }) => {
     return () => {
       cancelled = true;
     };
-  }, [feedId, url, faviconUrl]);
+  }, [feedId, url, faviconUrl, iconUrl]);
 
   // 处理图片加载错误
   const handleError = () => {

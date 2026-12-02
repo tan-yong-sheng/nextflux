@@ -12,9 +12,8 @@ import {
   settingsTab,
 } from "@/stores/modalStore.js";
 import { useStore } from "@nanostores/react";
-import SettingsModal, {
-  SETTINGS_TAB_IDS,
-} from "@/components/Settings/Settings.jsx";
+import { resolveSettingsDeepLink } from "@/lib/settingsDeepLink.js";
+import SettingsModal from "@/components/Settings/Settings.jsx";
 import AddFeedModal from "@/components/FeedList/components/AddFeedModal.jsx";
 import DiscoverModal from "@/components/FeedList/components/DiscoverModal.jsx";
 import AddCategoryModal from "@/components/FeedList/components/AddCategoryModal.jsx";
@@ -62,15 +61,8 @@ function AppEffects() {
 function SettingsDeepLink() {
   const location = useLocation();
   useEffect(() => {
-    const isSettingsPath =
-      location.pathname === "/settings" ||
-      location.pathname.startsWith("/settings/");
-    const params = new URLSearchParams(location.search);
-    const requested = isSettingsPath
-      ? (params.get("tab") ?? "general")
-      : params.get("settings");
-    if (requested === null) return;
-    const tab = SETTINGS_TAB_IDS.includes(requested) ? requested : "general";
+    const tab = resolveSettingsDeepLink(location.pathname, location.search);
+    if (tab === null) return;
     settingsRequestedTab.set(tab);
     settingsTab.set(tab);
     settingsModalOpen.set(true);
