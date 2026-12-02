@@ -52,6 +52,16 @@ const Iframe = ({ domNode }) => {
     return result;
   }, [domNode]);
 
+  // React reuses this instance for a different embed (e.g. original vs summary
+  // content), so the load state belongs to the current src: reset it whenever
+  // the src changes.
+  const [shownSrc, setShownSrc] = useState(finalSrc);
+  if (finalSrc !== shownSrc) {
+    setShownSrc(finalSrc);
+    setBlocked(false);
+    setIsLoading(true);
+  }
+
   // A cross-origin src can still end up on this app's origin: it may answer
   // with a redirect here, or navigate itself here later. The sandbox grants
   // allow-same-origin, so such a frame would share this app's origin and could
