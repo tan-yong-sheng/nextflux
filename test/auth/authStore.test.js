@@ -178,11 +178,13 @@ test("a saved post-login path outside the app is ignored", async () => {
   );
 });
 
-test("an absolute external post-login path is ignored", async () => {
+test("a post-login path that only parses as a same-origin URL is ignored", async () => {
   const f = await fixture({ auth: JSON.stringify(auth) });
   f.sessionStorage.setItem(
     "nextflux:post-login-path",
-    "https://evil.example/?filter=unread",
+    // No leading slash, so the startsWith guard is the only thing rejecting it:
+    // new URL() would resolve this to the app's own origin.
+    "https:evil.example/?filter=unread",
   );
   globalThis.fetch = async () => ({
     ok: true,
