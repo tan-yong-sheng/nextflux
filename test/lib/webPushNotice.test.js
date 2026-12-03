@@ -145,3 +145,43 @@ test("buildNewEntriesNotice keeps every entry without a profile", () => {
   );
   assert.equal(notice.count, 2);
 });
+
+test("buildNewEntriesNotice matches CJK topics the client segmented", () => {
+  // The client splits "数据库" into the word "数据" with Intl.Segmenter; the
+  // worker has no locale data, so it matches that topic as a substring.
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        entry(1, { title: "数据库 WAL 模式深入解析" }),
+        entry(2, { title: "本周烹饪食谱" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["数据"] } },
+  );
+  assert.equal(notice.count, 1);
+  assert.deepEqual(notice.titles, ["数据库 WAL 模式深入解析"]);
+});
+
+test("buildNewEntriesNotice stays silent for an unmatched CJK topic", () => {
+  const notice = buildNewEntriesNotice(
+    { event_type: "new_entries", entries: [entry(1, { title: "本周烹饪食谱" })] },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["数据库"] } },
+  );
+  assert.equal(notice, null);
+});
+
+test("buildNewEntriesNotice keeps Latin topics whole-word", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        entry(1, { title: "article" }),
+        entry(2, { title: "art history" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["art"] } },
+  );
+  assert.equal(notice.count, 1);
+  assert.deepEqual(notice.titles, ["art history"]);
+});

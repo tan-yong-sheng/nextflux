@@ -40,12 +40,22 @@ function matchesMuted(entry, key, values) {
   return values.some((value) => value.toLowerCase() === wanted);
 }
 
-function tokenizeTitle(title) {
-  return new Set(
-    String(title || "")
-      .toLowerCase()
-      .split(/[^\p{L}\p{N}]+/u)
-      .filter((word) => word.length > 2),
+const CJK_PATTERN =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+// The client finds topics with Intl.Segmenter, which splits a Chinese or
+// Japanese title into words. This worker cannot reproduce that segmentation
+// (it has no locale data and ICU versions differ), so a CJK topic is matched
+// as a substring: "数据库" contains the client's "数据". Latin topics stay
+// whole-word so "art" does not match "article".
+function topicMatches(title, topic) {
+  const wanted = topic.toLowerCase();
+  if (!wanted) return false;
+  const lower = String(title || "").toLowerCase();
+  if (CJK_PATTERN.test(wanted)) return lower.includes(wanted);
+  const escaped = wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, "u").test(
+    lower,
   );
 }
 
@@ -63,10 +73,9 @@ export function scoreEntry(entry, profile) {
     return 0;
   }
   if (!profile.topics.length) return 1;
-  const words = tokenizeTitle(entry?.title);
   let score = 0;
   for (const topic of profile.topics) {
-    if (words.has(topic.toLowerCase())) score += 1;
+    if (topicMatches(entry?.title, topic)) score += 1;
   }
   return score;
 }
