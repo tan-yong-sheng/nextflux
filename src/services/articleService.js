@@ -2,12 +2,14 @@ import {
   updateArticleFields,
   updateArticleStatuses,
   getArticlesByPage,
+  getArticlesByIds,
   getFeeds,
   getStarredCount,
   getUnreadCount,
 } from "@/db/storage.js";
 import { updateEntries } from "@/api/resources/entries.js";
 import { getArticleFeedIds } from "@/domain/articles/articleScope.js";
+import { loadNoticeArticlePage } from "@/domain/articles/noticePage.js";
 
 const remoteUpdate = (operation) =>
   navigator.onLine ? operation() : Promise.resolve();
@@ -19,6 +21,7 @@ export async function loadArticlePage({
   pageSize,
   filter,
   settings,
+  noticeIds = [],
 }) {
   const storedFeeds = await getFeeds();
   const feedIds = getArticleFeedIds(storedFeeds, {
@@ -27,20 +30,35 @@ export async function loadArticlePage({
     showHiddenFeeds: settings.showHiddenFeeds,
   });
 
-  // Read the loaded prefix plus one sentinel; no full collection sort or count.
-  const articles = await getArticlesByPage(
+  // Entries a notification announced are pinned above the list they belong to.
+  return loadNoticeArticlePage({
+    noticeIds,
     feedIds,
     filter,
-    1,
-    page * pageSize + 1,
-    settings.sortDirection,
-    settings.sortField,
-  );
-  const isMore = articles.length > page * pageSize;
-  return {
-    articles: articles.slice((page - 1) * pageSize, page * pageSize),
-    isMore,
-  };
+    page,
+    pageSize,
+    sortDirection: settings.sortDirection,
+    sortField: settings.sortField,
+    readPinned: (ids, scopeFeedIds, scopeFilter) =>
+      getArticlesByIds(ids, scopeFeedIds, scopeFilter),
+    readPrefix: ({
+      feedIds: scopeFeedIds,
+      filter: scopeFilter,
+      pageSize: prefixSize,
+      sortDirection: direction,
+      sortField: field,
+      excludeIds,
+    }) =>
+      getArticlesByPage(
+        scopeFeedIds,
+        scopeFilter,
+        1,
+        prefixSize,
+        direction,
+        field,
+        excludeIds,
+      ),
+  });
 }
 
 export async function persistArticleStatus(article, status) {

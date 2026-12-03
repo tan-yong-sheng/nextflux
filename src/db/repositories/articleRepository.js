@@ -1,5 +1,6 @@
 import { db } from "@/db/database.js";
 import { reportError } from "@/lib/errors.js";
+import { matchesArticleListRules } from "@/domain/articles/articleListRules.js";
 
 export const addArticles = (articles) => db.articles.bulkPut(articles);
 
@@ -44,6 +45,29 @@ export function getArticlesCount(feedIds, filter = "all") {
   return query.count();
 }
 
+// A Dexie collection is thenable, so this stays a plain function: an `async`
+// wrapper would resolve to the whole table instead of handing back the query.
+// `excludeIds` keeps entries a notification pinned at the top out of their
+// natural position, so a page never lists the same entry twice.
+function selectArticles(
+  feedIds,
+  filter = "all",
+  sortDirection = "desc",
+  sortField = "published_at",
+  excludeIds = null,
+) {
+  if (!feedIds.length) return null;
+  const feedIdSet = new Set(feedIds);
+  const excluded = excludeIds ?? new Set();
+  let collection = db.articles.orderBy(sortField);
+  if (sortDirection === "desc") collection = collection.reverse();
+  return collection.filter(
+    (article) =>
+      matchesArticleListRules(article, feedIdSet, filter) &&
+      !excluded.has(article.id),
+  );
+}
+
 export async function getArticlesByPage(
   feedIds,
   filter = "all",
@@ -51,23 +75,50 @@ export async function getArticlesByPage(
   pageSize = 30,
   sortDirection = "desc",
   sortField = "published_at",
+  excludeIds = null,
 ) {
-  if (!feedIds.length) return [];
-  const offset = (page - 1) * pageSize;
-  const feedIdSet = new Set(feedIds);
-  let collection = db.articles.orderBy(sortField);
-  if (sortDirection === "desc") collection = collection.reverse();
-  return collection
-    .filter(
-      (article) =>
-        feedIdSet.has(article.feedId) &&
-        article.status !== "removed" &&
-        (filter !== "unread" || article.status === "unread") &&
-        (filter !== "starred" || article.starred === 1),
-    )
-    .offset(offset)
+  const selection = selectArticles(
+    feedIds,
+    filter,
+    sortDirection,
+    sortField,
+    excludeIds,
+  );
+  if (!selection) return [];
+  return selection
+    .offset((page - 1) * pageSize)
     .limit(pageSize)
     .toArray();
+}
+
+// A notification names the entries it announced. They are read under the same
+// feed and filter rules as the list they are pinned to, so an entry the reader
+// hid or already read never comes back through the notification. `bulkGet`
+// reads only the named rows instead of scanning the whole collection.
+export async function getArticlesByIds(ids, feedIds = [], filter = "all") {
+  const wanted = [
+    ...new Set(
+      ids
+        .map((id) => Number(id))
+        .filter((id) => Number.isSafeInteger(id) && id > 0),
+    ),
+  ];
+  if (wanted.length === 0 || feedIds.length === 0) return [];
+  const feedIdSet = new Set(feedIds);
+  const records = await db.articles.bulkGet(wanted);
+  const found = new Map();
+  for (const article of records) {
+    if (
+      article &&
+      matchesArticleListRules(article, feedIdSet, filter) &&
+      !found.has(article.id)
+    ) {
+      found.set(article.id, article);
+    }
+  }
+  // Keep the notification's own order, once per entry: it lists the newest
+  // entry first, and a repeated id must not pin the same row twice.
+  return wanted.map((id) => found.get(id)).filter(Boolean);
 }
 
 export async function getArticleById(id) {

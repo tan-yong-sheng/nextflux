@@ -1,4 +1,5 @@
 import i18n from "@/i18n";
+import { noticeUrl } from "@/domain/notifications/newArticleNotice.js";
 
 export function supportsNotifications() {
   return typeof window !== "undefined" && "Notification" in window;
@@ -30,7 +31,9 @@ export async function showNewArticles(notice) {
     icon: "/icon-192x192.png",
     badge: "/icon-192x192.png",
     tag: "nextflux:new-articles",
-    data: { url: "/" },
+    // The same link a pushed notice carries, so a tap opens the unread list
+    // with the announced entries pinned instead of reloading the homepage.
+    data: { url: noticeUrl(notice.ids) },
   };
   const registration = await navigator.serviceWorker?.getRegistration?.();
   if (registration) {

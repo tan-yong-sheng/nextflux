@@ -6,6 +6,25 @@ import { scoreEntry } from "./profile.js";
 
 export const NOTICE_TITLE_LIMIT = 3;
 const TITLE_MAX_CHARS = 120;
+// A notice announces unread articles, so a tap opens the unread list. The
+// `notice` parameter names the entries it showed so the app can pin them to
+// the top of that list, whatever order the list itself sorts them into. The
+// URL is query-only: the service
+// worker resolves it against the app's scope, which also keeps subpath
+// deployments inside their own path. src/domain/notifications/
+// newArticleNotice.js builds the same shape for the in-app notice.
+export function noticeUrl(ids = []) {
+  // The client pins at most NOTICE_TITLE_LIMIT entries
+  // (src/stores/noticeArticlesStore.js), so a longer list is cut here too
+  // rather than dropped silently on the other side.
+  const announced = ids
+    .map((id) => Number(id))
+    .filter((id) => Number.isSafeInteger(id) && id > 0)
+    .slice(0, NOTICE_TITLE_LIMIT);
+  const params = new URLSearchParams({ filter: "unread" });
+  if (announced.length > 0) params.set("notice", announced.join(","));
+  return `?${params.toString()}`;
+}
 
 function cleanTitle(value) {
   if (typeof value !== "string") return "";
@@ -41,12 +60,21 @@ export function buildNewEntriesNotice(
     .sort((a, b) => b.score - a.score);
   if (unread.length === 0) return null;
 
+  const titled = unread
+    .map(({ entry }) => ({ id: entry.id, title: cleanTitle(entry.title) }))
+    .filter(({ title }) => title);
+  // The link can pin at most NOTICE_TITLE_LIMIT entries, so a notice never
+  // shows more titles than a tap is able to pin.
+  const limit = Math.min(
+    Math.max(Math.trunc(Number(maxTitles)) || 0, 0),
+    NOTICE_TITLE_LIMIT,
+  );
+  const shown = titled.slice(0, limit);
+  const pinnedIds = shown.map(({ id }) => id);
+
   return {
     count: unread.length,
-    titles: unread
-      .map(({ entry }) => cleanTitle(entry.title))
-      .filter(Boolean)
-      .slice(0, maxTitles),
-    url: "/",
+    titles: shown.map(({ title }) => title),
+    url: noticeUrl(pinnedIds),
   };
 }

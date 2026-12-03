@@ -14,6 +14,7 @@ import {
   cleanupAccountData,
   LOGOUT_NOTICE_KEY,
 } from "../services/accountCleanup.js";
+import { takePostLoginPath } from "../lib/postLoginPath.js";
 
 export const accountsState = persistentAtom("accounts:v1", emptyAccounts, {
   encode: JSON.stringify,
@@ -63,7 +64,21 @@ function reloadSession(auth, force = false) {
     return;
   transitioning = true;
   stopSession();
-  window.location.replace(isAuthenticated(auth) ? "/" : "/login");
+  let destination = "/";
+  if (isAuthenticated(auth)) {
+    const savedPath = takePostLoginPath();
+    if (savedPath?.startsWith("/")) {
+      try {
+        const resolved = new URL(savedPath, window.location.origin);
+        if (resolved.origin === window.location.origin) {
+          destination = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+        }
+      } catch {
+        // Fall back to the home page if URL parsing is unavailable.
+      }
+    }
+  }
+  window.location.replace(isAuthenticated(auth) ? destination : "/login");
 }
 authState.listen((auth) => reloadSession(auth));
 

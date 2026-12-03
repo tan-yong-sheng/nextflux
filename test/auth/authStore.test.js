@@ -44,8 +44,12 @@ async function fixture(
   const deletionRequests = [];
   const notices = {};
   globalThis.sessionStorage = {
+    getItem: (key) => notices[key] ?? null,
     setItem: (key, value) => {
       notices[key] = value;
+    },
+    removeItem: (key) => {
+      delete notices[key];
     },
   };
   globalThis.localStorage = localStorage;
@@ -53,7 +57,10 @@ async function fixture(
     addEventListener: events.addEventListener.bind(events),
     removeEventListener: events.removeEventListener.bind(events),
     dispatchEvent: events.dispatchEvent.bind(events),
-    location: { replace: (path) => locations.push(path) },
+    location: {
+      origin: "https://nextflux.example",
+      replace: (path) => locations.push(path),
+    },
   };
   globalThis.indexedDB = {
     deleteDatabase: (name) => {
@@ -81,6 +88,7 @@ async function fixture(
   return {
     ...store,
     storage,
+    sessionStorage: globalThis.sessionStorage,
     events,
     locations,
     deletedDatabases,
@@ -132,6 +140,62 @@ test("login validates credentials, saves an additional account and reloads into 
   assert.equal(f.sessionAccount.username, "alice");
   assert.equal(stopped, true);
   assert.deepEqual(f.locations, ["/"]);
+});
+
+test("login returns to the page a notification link asked for", async () => {
+  const f = await fixture({ auth: JSON.stringify(auth) });
+  f.sessionStorage.setItem(
+    "nextflux:post-login-path",
+    "/?filter=unread&notice=9%2C4",
+  );
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({ id: 2, username: "bob" }),
+  });
+  await f.login("https://rss.example", "bob", "secret", "");
+  assert.deepEqual(f.locations, ["/?filter=unread&notice=9%2C4"]);
+  assert.equal(
+    f.sessionStorage.getItem("nextflux:post-login-path"),
+    null,
+  );
+});
+
+test("a saved post-login path outside the app is ignored", async () => {
+  const f = await fixture({ auth: JSON.stringify(auth) });
+  f.sessionStorage.setItem(
+    "nextflux:post-login-path",
+    "//evil.example/?filter=unread",
+  );
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({ id: 2, username: "bob" }),
+  });
+  await f.login("https://rss.example", "bob", "secret", "");
+  assert.deepEqual(f.locations, ["/"]);
+  assert.equal(
+    f.sessionStorage.getItem("nextflux:post-login-path"),
+    null,
+  );
+});
+
+test("a post-login path that only parses as a same-origin URL is ignored", async () => {
+  const f = await fixture({ auth: JSON.stringify(auth) });
+  f.sessionStorage.setItem(
+    "nextflux:post-login-path",
+    // No leading slash, so the startsWith guard is the only thing rejecting it:
+    // new URL() would resolve this to the app's own origin.
+    "https:evil.example/?filter=unread",
+  );
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({ id: 2, username: "bob" }),
+  });
+  await f.login("https://rss.example", "bob", "secret", "");
+  assert.deepEqual(f.locations, ["/"]);
+  assert.equal(
+    f.sessionStorage.getItem("nextflux:post-login-path"),
+    null,
+  );
 });
 
 test("failed login leaves all saved accounts and the current session intact", async () => {

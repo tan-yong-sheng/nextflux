@@ -89,6 +89,37 @@ that push is unavailable on this deployment, and the sync-driven system
 notification keeps working while the app is open. `sendTestPush()` returns
 `unavailable` for exactly this case; it is not an error.
 
+### Where a tap lands
+
+The payload carries the URL a tap opens, because the push service has no other
+way to name a page. A new-article notice points at the unread list - the URL
+is query-only (`?filter=unread&notice=1,2,3`) so the service worker resolves it
+against the app's own scope, which also keeps a subpath deployment inside its
+own path. `notice=` names the announced entry ids, for the entries the notice
+has titles for. `buildNewEntriesNotice` owns that URL (`noticeUrl` in
+`functions/lib/notice.js`); the in-app notice builds the same shape in
+`src/domain/notifications/newArticleNotice.js`.
+
+`notificationclick` in `src/sw.js` navigates an app window that is already open
+and focuses it; focusing alone would leave the reader on whatever page was
+showing, which is what a bare `focus()` does. A link that names entries
+(`notice=`) always loads: the app reads the pin from the URL and strips it, so
+an open window cannot apply a new pin from the address it already shows. Any
+other link only navigates when the window is somewhere else, and an identical
+URL is only focused. A test notification never navigates an open window - it
+focuses it, or opens the app root when nothing is open. A window that refuses
+navigation falls back to opening a new one, and a payload URL outside the
+worker's scope falls back to the app root.
+
+The app reads the link once per page load
+(`src/stores/noticeArticlesStore.js`), drops the `notice` and `filter`
+parameters from the URL,
+and pins those entries above the list. `pinArticlesAtTop` keeps the page below
+them full, so the pin costs no rows. The pin is read through the same feed and
+filter rules as the list, so an entry the reader hid or already read never comes
+back through the notification, and a notice whose entries have not synced yet
+simply pins nothing until the sync writes them.
+
 ## Configuration
 
 The push backend needs these Cloudflare secrets and one binding:

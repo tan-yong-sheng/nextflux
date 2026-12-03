@@ -11,14 +11,19 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { authState, sessionAccount, login } from "@/stores/authStore";
 import { isAuthenticated } from "@/domain/auth/accounts.js";
+import {
+  clearPostLoginPath,
+  savePostLoginPath,
+} from "@/lib/postLoginPath.js";
 import { Eye, EyeClosed } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
   const [authType, setAuthType] = useState(sessionAccount.authType || "basic");
   const [serverUrl, setServerUrl] = useState(sessionAccount.serverUrl || "");
@@ -28,6 +33,7 @@ export default function LoginPage() {
   const [isVisible, setIsVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
+    clearPostLoginPath();
     if (isAuthenticated(authState.get()) && isAuthenticated(sessionAccount)) {
       navigate("/", { replace: true });
     }
@@ -56,6 +62,12 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
+      const from = location.state?.from;
+      const search = from?.search || "";
+      const hash = from?.hash || "";
+      if (from?.pathname && from.pathname !== "/login") {
+        savePostLoginPath(`${from.pathname}${search}${hash}`);
+      }
       await login(
         serverUrl,
         authType === "basic" ? username : "",
@@ -63,6 +75,7 @@ export default function LoginPage() {
         authType === "token" ? token : "",
       );
     } catch (err) {
+      clearPostLoginPath();
       toast.error(err.message);
     } finally {
       setLoading(false);
