@@ -190,7 +190,11 @@ async function existingSubscription() {
  * Miniflux webhooks can reach it. Safe to call on every start: an existing
  * subscription is reused and only re-sent to the server.
  */
-export async function subscribeToPush() {
+export function subscribeToPush() {
+  return enqueuePushWrite(subscribeNow);
+}
+
+async function subscribeNow() {
   // The gate stops creating a subscription; it does not revoke one that
   // already exists. What that means on this device is decided up front, by a
   // pure function, so no key fetch or subscribe call can happen first.
@@ -295,29 +299,37 @@ export async function subscribeToPush() {
 const PUSH_STATE_TTL_MS = 60 * 60 * 1000;
 let lastSyncedPushState = null;
 let lastSyncedAt = 0;
-let pushSyncQueue = Promise.resolve();
+let pushWriteQueue = Promise.resolve();
+
+// Every call that changes the server's record of this device - subscribing,
+// unsubscribing, releasing the endpoint and refreshing the hidden feeds - goes
+// through this one queue. A run that started before the reader's decision must
+// not finish after it and put the old state back.
+function enqueuePushWrite(task) {
+  const run = pushWriteQueue.then(task, task);
+  pushWriteQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
 
 /**
  * Report the current hidden feeds to the server. The reader can hide or show
  * a feed at any time, so the device refreshes its record after each sync.
  */
 export function syncPushHiddenFeeds() {
-  // Two overlapping runs could post out of order and leave the older profile
-  // on the server, so each run waits for the previous one and reads its inputs
-  // only then.
-  const run = pushSyncQueue.then(reportPushState, reportPushState);
-  pushSyncQueue = run.catch(() => {});
-  return run;
+  return enqueuePushWrite(reportPushState);
 }
 
 async function reportPushState() {
-  const registration = await currentRegistration();
-  const subscription = await registration?.pushManager?.getSubscription?.();
-  if (!subscription) {
-    lastSyncedPushState = null;
-    return "unsubscribed";
-  }
   try {
+    const registration = await currentRegistration();
+    const subscription = await registration?.pushManager?.getSubscription?.();
+    if (!subscription) {
+      lastSyncedPushState = null;
+      return "unsubscribed";
+    }
     const hidden = await hiddenFeedIds();
     const profile = await pushProfile();
     const state = JSON.stringify({
@@ -378,7 +390,11 @@ export async function sendTestPush() {
   }
 }
 
-export async function unsubscribeFromPush() {
+export function unsubscribeFromPush() {
+  return enqueuePushWrite(unsubscribeNow);
+}
+
+async function unsubscribeNow() {
   const registration = await currentRegistration();
   const subscription = await registration?.pushManager?.getSubscription?.();
   if (!subscription) {
@@ -406,7 +422,11 @@ export async function unsubscribeFromPush() {
  * another account on the same device does not keep receiving the first
  * account's articles.
  */
-export async function releasePushEndpoint() {
+export function releasePushEndpoint() {
+  return enqueuePushWrite(releasePushEndpointNow);
+}
+
+async function releasePushEndpointNow() {
   const registration = await currentRegistration();
   const subscription = await registration?.pushManager?.getSubscription?.();
   if (!subscription) return;
@@ -444,19 +464,17 @@ function sameKey(applicationServerKey, expected) {
  * after a 410 response.
  */
 // Enable and disable can overlap: a slow subscribe finishing after an
-// unsubscribe would silently re-register the device, so runs are chained.
-let stateQueue = Promise.resolve();
-
+// unsubscribe would silently re-register the device, so runs are chained. They
+// share the push write queue with the hidden-feed refresh for the same reason.
 export async function syncPushState(enabled) {
-  const run = stateQueue.then(async () => {
+  const run = enqueuePushWrite(async () => {
     try {
-      return enabled ? await subscribeToPush() : await unsubscribeFromPush();
+      return enabled ? await subscribeNow() : await unsubscribeNow();
     } catch (error) {
       reportError(error, "notifications.push");
       return "failed";
     }
   });
-  stateQueue = run.then(() => undefined);
   pendingRegistration = run;
   try {
     return await run;
