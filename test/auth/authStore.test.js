@@ -178,6 +178,24 @@ test("a saved post-login path outside the app is ignored", async () => {
   );
 });
 
+test("an absolute external post-login path is ignored", async () => {
+  const f = await fixture({ auth: JSON.stringify(auth) });
+  f.sessionStorage.setItem(
+    "nextflux:post-login-path",
+    "https://evil.example/?filter=unread",
+  );
+  globalThis.fetch = async () => ({
+    ok: true,
+    json: async () => ({ id: 2, username: "bob" }),
+  });
+  await f.login("https://rss.example", "bob", "secret", "");
+  assert.deepEqual(f.locations, ["/"]);
+  assert.equal(
+    f.sessionStorage.getItem("nextflux:post-login-path"),
+    null,
+  );
+});
+
 test("failed login leaves all saved accounts and the current session intact", async () => {
   const f = await fixture({ auth: JSON.stringify(auth) });
   const before = f.storage["accounts:v1"];
