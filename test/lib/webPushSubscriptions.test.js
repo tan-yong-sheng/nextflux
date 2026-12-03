@@ -224,3 +224,40 @@ test("saveSubscription keeps the stored profile when the write omits it", async 
   [record] = await listSubscriptions(env, 1);
   assert.equal(record.profile, null);
 });
+
+test("saveSubscription drops a write that lost the race with a newer one", async () => {
+  const env = createEnv();
+  await saveSubscription(env, 1, subscription(), [2], undefined, 2_000);
+
+  // A second tab posts the profile it built a moment later; it wins.
+  const applied = await saveSubscription(
+    env,
+    1,
+    subscription(),
+    [3],
+    { mutedAuthors: ["newer"], mutedTags: [], topics: [] },
+    3_000,
+  );
+  assert.equal(applied, true);
+  let [record] = await listSubscriptions(env, 1);
+  assert.deepEqual(record.hiddenFeedIds, [3]);
+
+  // A request that started earlier but arrived last must not undo it.
+  const stale = await saveSubscription(
+    env,
+    1,
+    subscription(),
+    [2],
+    { mutedAuthors: ["older"], mutedTags: [], topics: [] },
+    2_000,
+  );
+  assert.equal(stale, false);
+  [record] = await listSubscriptions(env, 1);
+  assert.deepEqual(record.hiddenFeedIds, [3]);
+  assert.deepEqual(record.profile?.mutedAuthors, ["newer"]);
+
+  // A client that sends no stamp is still applied.
+  assert.equal(await saveSubscription(env, 1, subscription(), [4]), true);
+  [record] = await listSubscriptions(env, 1);
+  assert.deepEqual(record.hiddenFeedIds, [4]);
+});

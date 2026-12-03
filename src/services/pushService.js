@@ -100,7 +100,13 @@ async function pushProfile() {
 // The fields a subscription write can carry; an unknown profile is omitted so
 // the server keeps its copy rather than clearing it.
 function subscriptionBody(subscription, hidden, profile) {
-  const body = { ...subscription.toJSON(), hiddenFeedIds: hidden };
+  const body = {
+    ...subscription.toJSON(),
+    hiddenFeedIds: hidden,
+    // Monotonic per write so the server can drop a payload that lost the race
+    // with a newer one from another tab.
+    updatedAt: Date.now(),
+  };
   if (profile) body.profile = profile;
   return body;
 }

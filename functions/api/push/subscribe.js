@@ -22,6 +22,8 @@ export async function onRequestPost({ request, env }) {
     // Left undefined when the device could not build a profile, so the server
     // keeps the copy it already has rather than wiping it.
     body.profile,
+    // Optional: older clients send no stamp, and their write is applied as-is.
+    typeof body.updatedAt === "number" ? body.updatedAt : undefined,
   );
 
   return json({ ok: true });
