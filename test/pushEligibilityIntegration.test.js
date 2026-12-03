@@ -46,7 +46,7 @@ test("the subscription decision is made before any subscription work", () => {
   for (const work of [
     "fetchVapidKey(",
     "pushManager.subscribe(",
-    "postJson(SUBSCRIBE_PATH",
+    "SUBSCRIBE_PATH",
   ]) {
     const position = body.indexOf(work);
     assert.notEqual(position, -1, `${work} is missing from subscribeNow`);
@@ -75,7 +75,8 @@ test("an existing subscription is checked and re-registered before it is trusted
     "a key mismatch does not fall back to the local notice",
   );
 
-  const register = branch.indexOf("postJson(SUBSCRIBE_PATH");
+  // The call is spread over lines, so the path alone locates the write.
+  const register = branch.indexOf("SUBSCRIBE_PATH");
   const trust = branch.indexOf("activeSubscription = existing;");
   assert.notEqual(register, -1, "the adopted subscription is never registered");
   assert.notEqual(trust, -1, "the adopted subscription is never recorded as active");

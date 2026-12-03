@@ -34,7 +34,9 @@ export const handleToggleFeedDisabled = (feed) => {
       // feed list, so read the stored state back and only trust that.
       await forceSync();
       const stored = feeds.get().find((item) => item.id === feed.id);
-      if (stored && Boolean(stored.disabled) !== disabled) {
+      // A feed the sync does not return proves nothing, so it counts as
+      // unverified rather than as success.
+      if (!stored || Boolean(stored.disabled) !== disabled) {
         throw new Error("feedToggleUnsupported");
       }
     })(),

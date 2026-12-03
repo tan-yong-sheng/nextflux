@@ -230,11 +230,13 @@ async function subscribeNow() {
       return "unsupported";
     }
     try {
-      await postJson(SUBSCRIBE_PATH, {
-        ...existing.toJSON(),
-        hiddenFeedIds: await hiddenFeedIds(),
-        profile: await pushProfile(),
-      });
+      // Built through the same helper as every other write, so a profile that
+      // could not be built this time is left out instead of clearing the copy
+      // the server already has.
+      await postJson(
+        SUBSCRIBE_PATH,
+        subscriptionBody(existing, await hiddenFeedIds(), await pushProfile()),
+      );
     } catch (error) {
       // A deployment with no push backend answers with the app shell instead
       // of a result. That is an expected answer, not a fault worth logging on
