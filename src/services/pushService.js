@@ -74,16 +74,21 @@ async function hiddenFeedIds() {
   );
 }
 
+// The last profile built from stored history. A read failure must not look
+// like "this reader muted nothing": that would resurface every muted source
+// until the next successful sync.
+let lastBuiltProfile = null;
+
 // The derived ranking profile, refreshed on every subscription write so a
 // mute made since the last sync reaches the push backend without a manual
 // re-subscribe.
 async function pushProfile() {
   try {
-    return pushProfilePayload(await buildPushProfile());
+    lastBuiltProfile = pushProfilePayload(await buildPushProfile());
   } catch {
     // A profile is an optimization, never a reason to fail a subscription.
-    return pushProfilePayload(null);
   }
+  return lastBuiltProfile ?? pushProfilePayload(null);
 }
 
 async function postJson(path, body, { keepalive = false } = {}) {

@@ -266,9 +266,11 @@ test("rankForYou discounts the content class the reader already consumes", () =>
     signals,
     now: Date.parse("2024-01-02T00:00:00Z"),
     articles: [
-      article({ id: 40, title: "Unrelated headline" }),
+      // The prose piece has the larger id, which the tie-break prefers, so the
+      // discount is the only thing that can put the media piece first.
+      article({ id: 41, title: "Unrelated headline" }),
       article({
-        id: 41,
+        id: 40,
         title: "Unrelated headline",
         enclosures: [{ mime_type: "audio/mpeg", media_progression: 0 }],
       }),
@@ -277,7 +279,11 @@ test("rankForYou discounts the content class the reader already consumes", () =>
 
   assert.deepEqual(
     ranked.map((item) => item.article.id),
-    [41, 40],
+    [40, 41],
+  );
+  assert.ok(
+    ranked[0].score > ranked[1].score,
+    "the consumed content class must score lower, not just order lower",
   );
 });
 

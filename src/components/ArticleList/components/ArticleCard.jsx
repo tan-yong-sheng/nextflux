@@ -19,6 +19,7 @@ import {
   extractTextFromHtml,
 } from "@/lib/utils";
 import { formatPublishDate } from "@/lib/format";
+import { reportError } from "@/lib/errors.js";
 import ArticleCardCover from "./ArticleCardCover.jsx";
 import {
   handleMarkStatus,
@@ -61,8 +62,15 @@ export default function ArticleCard({ article, priority = false }) {
   const suppressions = useStore(suppressionsState);
   useEffect(() => startSuppressionsSync(), []);
   const toggleSuppression = async (key, kind, ref) => {
-    if (suppressions.has(key)) await db.suppressions.delete(key);
-    else await recordSuppression({ key, kind, ref });
+    try {
+      if (suppressions.has(key)) await db.suppressions.delete(key);
+      else await recordSuppression({ key, kind, ref });
+    } catch (error) {
+      // The row is still in the store, so the mute stands and the next attempt
+      // can succeed; it must not surface as an unhandled rejection.
+      reportError(error, "article.suppression");
+      return;
+    }
     // A mute that only reaches the push backend at the next scheduled sync
     // lets one more notice through, so report it now.
     if (hasActivePushSubscription()) void syncPushHiddenFeeds();

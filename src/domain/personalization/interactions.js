@@ -53,29 +53,38 @@ export async function exportProfile({ minifluxUrl = null } = {}) {
 }
 
 // Additive merge. A missing row in the file never deletes local history, and
-// a row that is already stored is not written twice.
+// a row that is already stored is not written twice. The read, the dedupe and
+// the write share one transaction so two imports cannot both see an empty
+// table and add the same row twice.
 export async function importProfile(text) {
   const parsed = parseProfileExport(text);
-  const stored = await db.interactions.toArray();
-  const have = new Set(
-    stored.map((row) => `${row.key}|${row.kind}|${row.at}`),
-  );
-  const fresh = parsed.interactions.filter(
-    (row) => !have.has(`${row.key}|${row.kind}|${row.at}`),
-  );
-  if (fresh.length) await db.interactions.bulkAdd(fresh);
+  return db.transaction(
+    "rw",
+    db.interactions,
+    db.suppressions,
+    async () => {
+      const stored = await db.interactions.toArray();
+      const have = new Set(
+        stored.map((row) => `${row.key}|${row.kind}|${row.at}`),
+      );
+      const fresh = parsed.interactions.filter(
+        (row) => !have.has(`${row.key}|${row.kind}|${row.at}`),
+      );
+      if (fresh.length) await db.interactions.bulkAdd(fresh);
 
-  let suppressionsAdded = 0;
-  for (const row of parsed.suppressions) {
-    const current = await db.suppressions.get(row.key);
-    if (current && current.at >= row.at) continue;
-    await db.suppressions.put(row);
-    suppressionsAdded += 1;
-  }
+      let suppressionsAdded = 0;
+      for (const row of parsed.suppressions) {
+        const current = await db.suppressions.get(row.key);
+        if (current && current.at >= row.at) continue;
+        await db.suppressions.put(row);
+        suppressionsAdded += 1;
+      }
 
-  return {
-    interactionsAdded: fresh.length,
-    suppressionsAdded,
-    dropped: parsed.dropped,
-  };
+      return {
+        interactionsAdded: fresh.length,
+        suppressionsAdded,
+        dropped: parsed.dropped,
+      };
+    },
+  );
 }

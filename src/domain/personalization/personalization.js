@@ -110,7 +110,9 @@ const topicAffinity = (article, topicCounts, maxTopicCount) => {
     const count = topicCounts.get(word);
     if (count) sum += count;
   }
-  return sum / maxTopicCount;
+  // Several topic words can match on one title, so the raw sum can pass 1.
+  // The score feeds a fixed weight, which assumes a 0..1 affinity.
+  return Math.min(1, sum / maxTopicCount);
 };
 
 const feedAffinity = (article, feedReadCounts, maxFeedReads) => {

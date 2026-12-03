@@ -185,3 +185,36 @@ test("buildNewEntriesNotice keeps Latin topics whole-word", () => {
   assert.equal(notice.count, 1);
   assert.deepEqual(notice.titles, ["art history"]);
 });
+
+test("buildNewEntriesNotice matches a Latin topic between CJK words", () => {
+  // Intl.Segmenter splits this title into words on the client, so "ai" is a
+  // whole word there even though Han characters are letters too.
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        entry(1, { title: "人工智能ai研究" }),
+        entry(2, { title: "airline news" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["ai"] } },
+  );
+  assert.equal(notice.count, 1);
+  assert.deepEqual(notice.titles, ["人工智能ai研究"]);
+});
+
+test("buildNewEntriesNotice matches an accented topic whichever way it is encoded", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        // Decomposed: e plus a combining acute.
+        entry(1, { title: "cafe\u0301 society" }),
+        entry(2, { title: "cafeteria" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["café"] } },
+  );
+  assert.equal(notice.count, 1);
+  assert.deepEqual(notice.titles, ["cafe\u0301 society"]);
+});

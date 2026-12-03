@@ -48,17 +48,32 @@ const CJK_PATTERN =
 // The client finds topics with Intl.Segmenter, which splits a Chinese or
 // Japanese title into words. This worker cannot reproduce that segmentation
 // (it has no locale data and ICU versions differ), so a CJK topic is matched
-// as a substring: "数据库" contains the client's "数据". Latin topics stay
-// whole-word so "art" does not match "article".
-function topicMatches(title, topic) {
-  const wanted = topic.toLowerCase();
-  if (!wanted) return false;
-  const lower = String(title || "").toLowerCase();
-  if (CJK_PATTERN.test(wanted)) return lower.includes(wanted);
+// as a substring: "数据库" contains the client's "数据".
+const CJK_CLASS =
+  "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Hangul}";
+
+// A Latin word ends at punctuation, at a space and at a CJK character: the
+// client segments "人工智能ai研究" into words, so "ai" is a whole word there
+// even though Han characters are letters too. Combining marks belong to the
+// letter they sit on, so "cafe" must not match a decomposed "café".
+const SEPARATOR = `(?:[^\\p{L}\\p{N}\\p{M}]|[${CJK_CLASS}])`;
+
+const topicPatterns = new Map();
+
+function latinTopicPattern(wanted) {
+  const cached = topicPatterns.get(wanted);
+  if (cached) return cached;
   const escaped = wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}([^\\p{L}\\p{N}]|$)`, "u").test(
-    lower,
-  );
+  const pattern = new RegExp(`(?:^|${SEPARATOR})${escaped}(?:${SEPARATOR}|$)`, "u");
+  // A profile carries at most 40 topics, so this cache cannot grow far past one.
+  topicPatterns.set(wanted, pattern);
+  return pattern;
+}
+
+function topicMatches(lowerTitle, wanted) {
+  if (!wanted) return false;
+  if (CJK_PATTERN.test(wanted)) return lowerTitle.includes(wanted);
+  return latinTopicPattern(wanted).test(lowerTitle);
 }
 
 /**
@@ -75,9 +90,14 @@ export function scoreEntry(entry, profile) {
     return 0;
   }
   if (!profile.topics.length) return 1;
+  // One normalise-and-lowercase pass per entry, not one per topic. NFC makes an
+  // accented word match whichever way the feed encoded it.
+  const lowerTitle = String(entry?.title || "").normalize("NFC").toLowerCase();
   let score = 0;
   for (const topic of profile.topics) {
-    if (topicMatches(entry?.title, topic)) score += 1;
+    if (topicMatches(lowerTitle, topic.normalize("NFC").toLowerCase())) {
+      score += 1;
+    }
   }
   return score;
 }

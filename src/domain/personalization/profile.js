@@ -11,11 +11,21 @@ export const PROFILE_FORMAT = "nextflux-recommendation";
 export const PROFILE_VERSION = 1;
 export const MAX_PROFILE_BYTES = 5 * 1024 * 1024;
 
-const toIso = (at) => (at === null || at === undefined ? null : new Date(at).toISOString());
+// Date accepts +-8.64e15 ms; anything wider throws on toISOString(), so a
+// row that far out is not a date this profile can carry.
+const MAX_TIME = 8.64e15;
+
+const toIso = (at) => {
+  if (at === null || at === undefined) return null;
+  const ms = at instanceof Date ? at.getTime() : Number(at);
+  return Number.isFinite(ms) && Math.abs(ms) <= MAX_TIME
+    ? new Date(ms).toISOString()
+    : null;
+};
 
 const toMs = (value) => {
   const ms = typeof value === "number" ? value : Date.parse(value);
-  return Number.isFinite(ms) ? ms : null;
+  return Number.isFinite(ms) && Math.abs(ms) <= MAX_TIME ? ms : null;
 };
 
 export function buildProfileExport({
