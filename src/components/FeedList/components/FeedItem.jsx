@@ -13,6 +13,7 @@ import {
   TriangleAlert,
   FilePen,
   Trash2,
+  Pause,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -22,7 +23,7 @@ import {
 import { useSidebar } from "@/components/ui/sidebar.jsx";
 import FeedIcon from "@/components/ui/FeedIcon";
 import { useTranslation } from "react-i18next";
-import { handleRefresh } from "@/handlers/feedHandlers";
+import { handleRefresh, handleToggleFeedDisabled } from "@/handlers/feedHandlers";
 import { handleMarkAllRead } from "@/handlers/articleHandlers";
 import { useStore } from "@nanostores/react";
 import { createFeedCountStore } from "@/stores/feedsStore.js";
@@ -61,6 +62,16 @@ const FeedItem = ({ feed }) => {
                         <TriangleAlert className="size-4" />
                       </span>
                     )}
+                    {feed.disabled && (
+                      <span
+                        className="text-muted-foreground"
+                        title={t("feed.feedDisabled")}
+                        role="img"
+                        aria-label={t("feed.feedDisabled")}
+                      >
+                        <Pause className="size-4" />
+                      </span>
+                    )}
                     <span className="line-clamp-1">{feed.title}</span>
                   </span>
                   <span className="text-muted-foreground opacity-60 text-xs">
@@ -93,6 +104,14 @@ const FeedItem = ({ feed }) => {
             >
               {<CircleCheck className="size-4 text-muted-foreground" />}
               {t("common.markAllRead")}
+            </ContextMenuItem>
+            <ContextMenuItem
+              onClick={() => {
+                handleToggleFeedDisabled(feed);
+              }}
+            >
+              {<Pause className="size-4 text-muted-foreground" />}
+              {feed.disabled ? t("feed.enableFeed") : t("feed.disableFeed")}
             </ContextMenuItem>
             <ContextMenuItem
               onClick={() => {

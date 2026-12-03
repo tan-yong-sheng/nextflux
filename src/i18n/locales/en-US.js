@@ -82,6 +82,14 @@ export default {
     feedHide: "Hide feed globally",
     feedCrawlerDescription: "Try to fetch original content automatically",
     feedHideDescription: "Hide this feed and its articles by default",
+    feedDisable: "Disable feed",
+    disableFeed: "Disable feed",
+    enableFeed: "Enable feed",
+    feedDisabled: "Feed disabled",
+    toggleDisabledUnsupported:
+      "This Miniflux server does not support disabling feeds.",
+    feedDisableDescription:
+      "Stop fetching this feed; its existing articles stay visible",
     feedTitlePlaceholder: "Please enter feed title",
     feedCategoryPlaceholder: "Please select category",
     feedCategoryRequired: "Please select category",
@@ -178,8 +186,13 @@ export default {
     title: "For You",
     summary_one: "{{count}} article picked for you",
     summary_other: "{{count}} articles picked for you",
-    summaryWithoutSignal: "Star a few articles to get picks",
+    summaryWithoutSignal: "Still learning what you read - newest unread first for now.",
     oftenRead: "often read",
+    muteAuthor: "Mute author {{name}}",
+    unmuteAuthor: "Unmute author {{name}}",
+    muteTag: "Mute a tag",
+    muteTagNamed: "Mute tag {{name}}",
+    unmuteTag: "Unmute tag {{name}}",
     empty: "Nothing to recommend yet — star a few articles and this fills up.",
   },
   articleView: {
@@ -297,6 +310,16 @@ export default {
         "Back up reading, appearance, language and AI preferences. Login credentials and API keys are excluded.",
       exportSettings: "Back up settings",
       restoreSettings: "Restore settings",
+      recommendations: "Recommendation profile",
+      recommendationsDescription:
+        "For You learns from what you open, read and skip. Stars and shares live in Miniflux already; this file carries the rest, so it can follow you to another device. Importing adds to what is here and never removes anything.",
+      exportRecommendations: "Export profile",
+      importRecommendations: "Import profile",
+      profileImported:
+        "Profile imported: reading events {{interactions}}, mutes added {{mutes}}.",
+      notAProfile: "That file is not a Nextflux recommendation profile.",
+      invalidProfile: "That recommendation profile could not be read.",
+      profileTooLarge: "Recommendation profiles must be no larger than 5 MB.",
       migrationDescription:
         "OPML and settings backups exclude article content, read status, stars, advanced feed rules and third-party service configuration. Miniflux stores articles and reading states; back up its database to migrate these data.",
       backupGuide: "Miniflux backup guide",

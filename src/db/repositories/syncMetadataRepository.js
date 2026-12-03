@@ -39,6 +39,14 @@ export function createSyncMetadataRepository(keyFor = (key) => key) {
     localStorage.setItem(keyFor(HISTORY_SYNC_KEY), "true");
   }
 
+  // An upgrade that changes what a cached article row carries has to drop these
+  // markers, or the incremental sync keeps the old rows forever and the new
+  // columns stay empty.
+  function resetSyncProgress() {
+    localStorage.removeItem(keyFor(HISTORY_SYNC_KEY));
+    localStorage.removeItem(keyFor(BOOTSTRAP_KEY));
+  }
+
   return {
     setLastSyncTime,
     getLastSyncTime,
@@ -46,6 +54,7 @@ export function createSyncMetadataRepository(keyFor = (key) => key) {
     setSyncBootstrap,
     isHistorySyncComplete,
     setHistorySyncComplete,
+    resetSyncProgress,
   };
 }
 
@@ -56,4 +65,5 @@ export const {
   setSyncBootstrap,
   isHistorySyncComplete,
   setHistorySyncComplete,
+  resetSyncProgress,
 } = createSyncMetadataRepository();

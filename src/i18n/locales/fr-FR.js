@@ -83,6 +83,14 @@ export default {
     feedCrawlerDescription:
       "Essayer de récupérer automatiquement le contenu original",
     feedHideDescription: "Masquer ce flux et ses articles par défaut",
+    feedDisable: "Désactiver le flux",
+    disableFeed: "Désactiver le flux",
+    enableFeed: "Réactiver le flux",
+    feedDisabled: "Flux désactivé",
+    toggleDisabledUnsupported:
+      "Ce serveur Miniflux ne prend pas en charge la désactivation des flux.",
+    feedDisableDescription:
+      "Arrêter la récupération de ce flux ; ses articles existants restent visibles",
     feedTitlePlaceholder: "Veuillez entrer le titre du flux",
     feedCategoryPlaceholder: "Veuillez sélectionner une catégorie",
     feedCategoryRequired: "Veuillez sélectionner une catégorie",
@@ -179,8 +187,13 @@ export default {
     title: "Pour vous",
     summary_one: "{{count}} article sélectionné pour vous",
     summary_other: "{{count}} articles sélectionnés pour vous",
-    summaryWithoutSignal: "Mettez quelques articles en favoris pour obtenir des suggestions",
+    summaryWithoutSignal: "Découverte de vos lectures en cours - non lus les plus récents d'abord.",
     oftenRead: "souvent lu",
+    muteAuthor: "Masquer l'auteur {{name}}",
+    unmuteAuthor: "Réafficher l'auteur {{name}}",
+    muteTag: "Masquer une étiquette",
+    muteTagNamed: "Masquer l'étiquette {{name}}",
+    unmuteTag: "Réafficher l'étiquette {{name}}",
     empty:
       "Rien à recommander pour l'instant - mettez quelques articles en favoris pour remplir cette liste.",
   },
@@ -300,6 +313,18 @@ export default {
         "Sauvegardez les préférences de lecture, apparence, langue et IA. Les identifiants et clés API sont exclus.",
       exportSettings: "Sauvegarder les paramètres",
       restoreSettings: "Restaurer les paramètres",
+      recommendations: "Profil de recommandation",
+      recommendationsDescription:
+        "For You apprend de ce que vous ouvrez, lisez et ignorez. Les favoris et les partages sont déjà dans Miniflux ; ce fichier contient le reste, pour suivre sur un autre appareil. L'import ajoute à l'existant et ne supprime jamais rien.",
+      exportRecommendations: "Exporter le profil",
+      importRecommendations: "Importer le profil",
+      profileImported:
+        "Profil importé : événements de lecture {{interactions}}, masquages ajoutés {{mutes}}.",
+      notAProfile:
+        "Ce fichier n'est pas un profil de recommandation Nextflux.",
+      profileTooLarge: "Les profils de recommandation ne doivent pas dépasser 5 Mo.",
+      invalidProfile:
+        "Ce profil de recommandation n'a pas pu être lu.",
       migrationDescription:
         "Ces sauvegardes excluent les articles, états de lecture, favoris, règles avancées des flux et configurations de services tiers. Pour migrer ces données, sauvegardez la base de données Miniflux.",
       backupGuide: "Guide officiel de sauvegarde Miniflux",

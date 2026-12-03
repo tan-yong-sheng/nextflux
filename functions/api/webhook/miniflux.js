@@ -40,6 +40,7 @@ export async function onRequestPost({ request, env }) {
     subscriptions.map(async (subscription) => {
       const deviceNotice = buildNewEntriesNotice(payload, {
         hiddenFeedIds: subscription.hiddenFeedIds ?? [],
+        profile: subscription.profile ?? null,
       });
       // Every entry of this refresh is from a feed the device hides, so this
       // device stays silent.

@@ -31,6 +31,7 @@ import ArticleLoading from "./components/ArticleLoading.jsx";
 import ArticleReadingRail from "./components/ArticleReadingRail.jsx";
 import { useReducedMotion } from "@/hooks/useReducedMotion.js";
 import { ScrollArea } from "@/components/ui/scroll-area.jsx";
+import useArticleEngagement from "./hooks/useArticleEngagement.js";
 function useActiveArticle(articleId) {
   const result = useLiveQuery(async () => {
     if (!articleId) return { articleId, article: null };
@@ -111,6 +112,7 @@ export default function ArticleView() {
     storedArticle?.id === Number(articleId)
       ? storedArticle
       : cachedArticles.find(({ id }) => id === Number(articleId));
+  useArticleEngagement(article);
   const {
     lineHeight,
     fontSize,

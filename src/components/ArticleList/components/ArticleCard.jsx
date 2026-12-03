@@ -4,10 +4,14 @@ import {
   ContextMenuGroup,
   ContextMenuTrigger,
   ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
 } from "@/components/ui/context-menu";
 import { useNavigate, useParams } from "react-router-dom";
 import { Ripple } from "@/components/ui/ripple";
-import { Clock, ArrowUpFromLine, Star, Circle, CircleDot } from "lucide-react";
+import { Clock, ArrowUpFromLine, Star, Circle, CircleDot, BellOff } from "lucide-react";
 import {
   cleanTitle,
   cn,
@@ -15,6 +19,7 @@ import {
   extractTextFromHtml,
 } from "@/lib/utils";
 import { formatPublishDate } from "@/lib/format";
+import { reportError } from "@/lib/errors.js";
 import ArticleCardCover from "./ArticleCardCover.jsx";
 import {
   handleMarkStatus,
@@ -24,14 +29,52 @@ import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "@nanostores/react";
 import { settingsState } from "@/stores/settingsStore";
 import { feeds } from "@/stores/feedsStore";
+import {
+  startSuppressionsSync,
+  suppressionsState,
+} from "@/stores/suppressionsStore.js";
 import FeedIcon from "@/components/ui/FeedIcon.jsx";
 import { useTranslation } from "react-i18next";
+import {
+  entryKey,
+  recordInteraction,
+  recordSuppression,
+} from "@/domain/personalization/interactions.js";
+import { hasActivePushSubscription, syncPushHiddenFeeds } from "@/services/pushService.js";
+import { db } from "@/db/database.js";
+
+// One impression per article per session: the ranking only asks whether the
+// reader saw an item and did not open it, not how many times they scrolled
+// past it.
+const impressedKeys = new Set();
+
+// Long enough that a card passing through the viewport while scrolling does
+// not count as seen.
+const IMPRESSION_MS = 500;
+
 export default function ArticleCard({ article, priority = false }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { articleId } = useParams();
   const cardRef = useRef(null);
   const $feeds = useStore(feeds);
+  // Local mutes only: they shape For You and never touch the feed itself.
+  const suppressions = useStore(suppressionsState);
+  useEffect(() => startSuppressionsSync(), []);
+  const toggleSuppression = async (key, kind, ref) => {
+    try {
+      if (suppressions.has(key)) await db.suppressions.delete(key);
+      else await recordSuppression({ key, kind, ref });
+    } catch (error) {
+      // The row is still in the store, so the mute stands and the next attempt
+      // can succeed; it must not surface as an unhandled rejection.
+      reportError(error, "article.suppression");
+      return;
+    }
+    // A mute that only reaches the push backend at the next scheduled sync
+    // lets one more notice through, so report it now.
+    if (hasActivePushSubscription()) void syncPushHiddenFeeds();
+  };
   const {
     markAsReadOnScroll,
     cardImageSize,
@@ -50,6 +93,42 @@ export default function ArticleCard({ article, priority = false }) {
     () => extractTextFromHtml(article.content).slice(0, 300),
     [article.content],
   );
+  useEffect(() => {
+    // Only unread articles are ranking candidates, so only they are worth a
+    // row. A card already read has nothing to say about skipping.
+    const key = article.status === "unread" ? entryKey(article) : null;
+    const card = cardRef.current;
+    if (!key || !card || impressedKeys.has(key)) return undefined;
+
+    let timer = null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.2) {
+            if (timer) continue;
+            timer = setTimeout(() => {
+              timer = null;
+              if (impressedKeys.has(key)) return;
+              impressedKeys.add(key);
+              observer.disconnect();
+              void recordInteraction({ key, kind: "impression" });
+            }, IMPRESSION_MS);
+          } else if (timer) {
+            clearTimeout(timer);
+            timer = null;
+          }
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(card);
+
+    return () => {
+      if (timer) clearTimeout(timer);
+      observer.disconnect();
+    };
+  }, [article]);
+
   useEffect(() => {
     // 如果文章已读或未启用滚动标记已读,则不需要观察
     if (article.status === "read" || !markAsReadOnScroll) return;
@@ -244,6 +323,45 @@ export default function ArticleCard({ article, priority = false }) {
                 : t("common.markAsRead")}
             </ContextMenuItem>
           </ContextMenuGroup>
+          {Boolean(article.author || article.tags?.length) && (
+            <>
+              <ContextMenuSeparator />
+              <ContextMenuGroup>
+                {article.author && (
+                  <ContextMenuItem
+                    onClick={() =>
+                      toggleSuppression(`author:${article.author}`, "author", article.author)
+                    }
+                  >
+                    <BellOff className="size-4 text-muted-foreground" />
+                    {suppressions?.has(`author:${article.author}`)
+                      ? t("forYou.unmuteAuthor", { name: article.author })
+                      : t("forYou.muteAuthor", { name: article.author })}
+                  </ContextMenuItem>
+                )}
+                {article.tags?.length > 0 && (
+                  <ContextMenuSub>
+                    <ContextMenuSubTrigger>
+                      <BellOff className="size-4 text-muted-foreground" />
+                      {t("forYou.muteTag")}
+                    </ContextMenuSubTrigger>
+                    <ContextMenuSubContent>
+                      {article.tags.map((tag) => (
+                        <ContextMenuItem
+                          key={tag}
+                          onClick={() => toggleSuppression(`tag:${tag}`, "tag", tag)}
+                        >
+                          {suppressions?.has(`tag:${tag}`)
+                            ? t("forYou.unmuteTag", { name: tag })
+                            : t("forYou.muteTagNamed", { name: tag })}
+                        </ContextMenuItem>
+                      ))}
+                    </ContextMenuSubContent>
+                  </ContextMenuSub>
+                )}
+              </ContextMenuGroup>
+            </>
+          )}
         </ContextMenuContent>
       </>
     </ContextMenu>

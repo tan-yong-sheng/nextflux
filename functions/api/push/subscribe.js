@@ -19,6 +19,9 @@ export async function onRequestPost({ request, env }) {
     auth.user.id,
     subscription,
     normalizeHiddenFeedIds(body.hiddenFeedIds),
+    // Left undefined when the device could not build a profile, so the server
+    // keeps the copy it already has rather than wiping it.
+    body.profile,
   );
 
   return json({ ok: true });

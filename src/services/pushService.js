@@ -2,6 +2,10 @@ import { sessionAccount } from "@/stores/authStore";
 import { reportError } from "@/lib/errors.js";
 import { decodeBase64Url } from "@/domain/push/vapidKey.js";
 import { subscriptionPlan } from "@/domain/push/subscriptionPlan.js";
+import {
+  buildPushProfile,
+  pushProfilePayload,
+} from "@/domain/push/pushProfile.js";
 import { supportsBackgroundPush } from "@/domain/push/eligibility.js";
 import { hiddenFeedIds as hiddenFeedIdList } from "@/domain/notifications/hiddenFeeds.js";
 import { feeds, loadFeeds } from "@/stores/feedsStore.js";
@@ -68,6 +72,37 @@ async function hiddenFeedIds() {
     feeds.get(),
     settingsState.get().showHiddenFeeds,
   );
+}
+
+// The last profile built from stored history, and the last state posted to
+// the server. A read failure must not look like "this reader muted nothing":
+// the first build is kept, and once nothing has been built the profile is left
+// out of the write so the server keeps its copy.
+let lastBuiltProfile = null;
+// Overlapping builds (a subscribe racing a sync) must not let the older one
+// win the cache, so only the newest generation may write it.
+let profileBuildGeneration = 0;
+
+// The derived ranking profile, refreshed on every subscription write so a
+// mute made since the last sync reaches the push backend without a manual
+// re-subscribe. Returns null while nothing has ever built successfully.
+async function pushProfile() {
+  const generation = ++profileBuildGeneration;
+  try {
+    const payload = pushProfilePayload(await buildPushProfile());
+    if (generation === profileBuildGeneration) lastBuiltProfile = payload;
+  } catch {
+    // A profile is an optimization, never a reason to fail a subscription.
+  }
+  return lastBuiltProfile;
+}
+
+// The fields a subscription write can carry; an unknown profile is omitted so
+// the server keeps its copy rather than clearing it.
+function subscriptionBody(subscription, hidden, profile) {
+  const body = { ...subscription.toJSON(), hiddenFeedIds: hidden };
+  if (profile) body.profile = profile;
+  return body;
 }
 
 async function postJson(path, body, { keepalive = false } = {}) {
@@ -149,7 +184,11 @@ async function existingSubscription() {
  * Miniflux webhooks can reach it. Safe to call on every start: an existing
  * subscription is reused and only re-sent to the server.
  */
-export async function subscribeToPush() {
+export function subscribeToPush() {
+  return enqueuePushWrite(subscribeNow);
+}
+
+async function subscribeNow() {
   // The gate stops creating a subscription; it does not revoke one that
   // already exists. What that means on this device is decided up front, by a
   // pure function, so no key fetch or subscribe call can happen first.
@@ -191,10 +230,13 @@ export async function subscribeToPush() {
       return "unsupported";
     }
     try {
-      await postJson(SUBSCRIBE_PATH, {
-        ...existing.toJSON(),
-        hiddenFeedIds: await hiddenFeedIds(),
-      });
+      // Built through the same helper as every other write, so a profile that
+      // could not be built this time is left out instead of clearing the copy
+      // the server already has.
+      await postJson(
+        SUBSCRIBE_PATH,
+        subscriptionBody(existing, await hiddenFeedIds(), await pushProfile()),
+      );
     } catch (error) {
       // A deployment with no push backend answers with the app shell instead
       // of a result. That is an expected answer, not a fault worth logging on
@@ -237,29 +279,70 @@ export async function subscribeToPush() {
     });
   }
 
-  await postJson(SUBSCRIBE_PATH, {
-    ...subscription.toJSON(),
-    // The webhook payload does not say which feeds the reader hides, so the
-    // device reports them and the server leaves those entries out.
-    hiddenFeedIds: await hiddenFeedIds(),
-  });
+  await postJson(
+    SUBSCRIBE_PATH,
+    subscriptionBody(subscription, await hiddenFeedIds(), await pushProfile()),
+  );
   activeSubscription = subscription;
   return "subscribed";
+}
+
+// The sync runs this after every automatic sync, and almost none of
+// those change what the server needs, so the last posted state is remembered
+// and an identical one costs no request - but only briefly: the webhook drops
+// endpoints that answer 404/410, and a permanent skip would leave this device
+// unregistered with no way back.
+const PUSH_STATE_TTL_MS = 60 * 60 * 1000;
+let lastSyncedPushState = null;
+let lastSyncedAt = 0;
+let pushWriteQueue = Promise.resolve();
+
+// Every call that changes the server's record of this device - subscribing,
+// unsubscribing, releasing the endpoint and refreshing the hidden feeds - goes
+// through this one queue. A run that started before the reader's decision must
+// not finish after it and put the old state back.
+function enqueuePushWrite(task) {
+  const run = pushWriteQueue.then(task, task);
+  pushWriteQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 /**
  * Report the current hidden feeds to the server. The reader can hide or show
  * a feed at any time, so the device refreshes its record after each sync.
  */
-export async function syncPushHiddenFeeds() {
-  const registration = await currentRegistration();
-  const subscription = await registration?.pushManager?.getSubscription?.();
-  if (!subscription) return "unsubscribed";
+export function syncPushHiddenFeeds() {
+  return enqueuePushWrite(reportPushState);
+}
+
+async function reportPushState() {
   try {
-    await postJson(SUBSCRIBE_PATH, {
-      ...subscription.toJSON(),
-      hiddenFeedIds: await hiddenFeedIds(),
+    const registration = await currentRegistration();
+    const subscription = await registration?.pushManager?.getSubscription?.();
+    if (!subscription) {
+      lastSyncedPushState = null;
+      return "unsubscribed";
+    }
+    const hidden = await hiddenFeedIds();
+    const profile = await pushProfile();
+    const state = JSON.stringify({
+      endpoint: subscription.endpoint,
+      keys: subscription.toJSON().keys,
+      hidden,
+      profile,
     });
+    if (
+      state === lastSyncedPushState &&
+      Date.now() - lastSyncedAt < PUSH_STATE_TTL_MS
+    ) {
+      return "subscribed";
+    }
+    await postJson(SUBSCRIBE_PATH, subscriptionBody(subscription, hidden, profile));
+    lastSyncedPushState = state;
+    lastSyncedAt = Date.now();
     return "subscribed";
   } catch (error) {
     reportError(error, "notifications.push");
@@ -303,7 +386,11 @@ export async function sendTestPush() {
   }
 }
 
-export async function unsubscribeFromPush() {
+export function unsubscribeFromPush() {
+  return enqueuePushWrite(unsubscribeNow);
+}
+
+async function unsubscribeNow() {
   const registration = await currentRegistration();
   const subscription = await registration?.pushManager?.getSubscription?.();
   if (!subscription) {
@@ -331,7 +418,11 @@ export async function unsubscribeFromPush() {
  * another account on the same device does not keep receiving the first
  * account's articles.
  */
-export async function releasePushEndpoint() {
+export function releasePushEndpoint() {
+  return enqueuePushWrite(releasePushEndpointNow);
+}
+
+async function releasePushEndpointNow() {
   const registration = await currentRegistration();
   const subscription = await registration?.pushManager?.getSubscription?.();
   if (!subscription) return;
@@ -369,19 +460,17 @@ function sameKey(applicationServerKey, expected) {
  * after a 410 response.
  */
 // Enable and disable can overlap: a slow subscribe finishing after an
-// unsubscribe would silently re-register the device, so runs are chained.
-let stateQueue = Promise.resolve();
-
+// unsubscribe would silently re-register the device, so runs are chained. They
+// share the push write queue with the hidden-feed refresh for the same reason.
 export async function syncPushState(enabled) {
-  const run = stateQueue.then(async () => {
+  const run = enqueuePushWrite(async () => {
     try {
-      return enabled ? await subscribeToPush() : await unsubscribeFromPush();
+      return enabled ? await subscribeNow() : await unsubscribeNow();
     } catch (error) {
       reportError(error, "notifications.push");
       return "failed";
     }
   });
-  stateQueue = run.then(() => undefined);
   pendingRegistration = run;
   try {
     return await run;

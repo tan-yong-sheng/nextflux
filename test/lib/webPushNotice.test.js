@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildNewEntriesNotice } from "../../functions/lib/notice.js";
+import { normalizeProfile, scoreEntry } from "../../functions/lib/profile.js";
 
 const entry = (id, extra = {}) => ({ id, status: "unread", title: `Entry ${id}`, ...extra });
 
@@ -94,4 +95,141 @@ test("buildNewEntriesNotice keeps visible entries when the webhook feed id diffe
     { hiddenFeedIds: [7] },
   );
   assert.deepEqual(notice, { count: 1, titles: ["Entry 1"], url: "/" });
+});
+
+test("buildNewEntriesNotice stays silent when every entry is muted", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [entry(1, { author: "Jane" }), entry(2, { tags: ["rust"] })],
+    },
+    {
+      profile: { mutedAuthors: ["jane"], mutedTags: ["Rust"], topics: [] },
+    },
+  );
+  assert.equal(notice, null);
+});
+
+test("buildNewEntriesNotice keeps only entries its topics match", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        entry(1, { title: "SQLite WAL mode deep dive" }),
+        entry(2, { title: "Weekly pasta recipe" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["sqlite"] } },
+  );
+  assert.equal(notice.count, 1);
+  assert.deepEqual(notice.titles, ["SQLite WAL mode deep dive"]);
+});
+
+test("buildNewEntriesNotice orders titles by topic matches", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        entry(1, { title: "sqlite release notes" }),
+        entry(2, { title: "sqlite and wal tuning" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["sqlite", "wal"] } },
+  );
+  assert.deepEqual(notice.titles, ["sqlite and wal tuning", "sqlite release notes"]);
+});
+
+test("buildNewEntriesNotice keeps every entry without a profile", () => {
+  const notice = buildNewEntriesNotice(
+    { event_type: "new_entries", entries: [entry(1), entry(2)] },
+    { profile: null },
+  );
+  assert.equal(notice.count, 2);
+});
+
+test("buildNewEntriesNotice matches CJK topics the client segmented", () => {
+  // The client splits "数据库" into the word "数据" with Intl.Segmenter; the
+  // worker has no locale data, so it matches that topic as a substring.
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        entry(1, { title: "数据库 WAL 模式深入解析" }),
+        entry(2, { title: "本周烹饪食谱" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["数据"] } },
+  );
+  assert.equal(notice.count, 1);
+  assert.deepEqual(notice.titles, ["数据库 WAL 模式深入解析"]);
+});
+
+test("buildNewEntriesNotice stays silent for an unmatched CJK topic", () => {
+  const notice = buildNewEntriesNotice(
+    { event_type: "new_entries", entries: [entry(1, { title: "本周烹饪食谱" })] },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["数据库"] } },
+  );
+  assert.equal(notice, null);
+});
+
+test("buildNewEntriesNotice keeps Latin topics whole-word", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        entry(1, { title: "article" }),
+        entry(2, { title: "art history" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["art"] } },
+  );
+  assert.equal(notice.count, 1);
+  assert.deepEqual(notice.titles, ["art history"]);
+});
+
+test("buildNewEntriesNotice matches a Latin topic between CJK words", () => {
+  // Intl.Segmenter splits this title into words on the client, so "ai" is a
+  // whole word there even though Han characters are letters too.
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        entry(1, { title: "人工智能ai研究" }),
+        entry(2, { title: "airline news" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["ai"] } },
+  );
+  assert.equal(notice.count, 1);
+  assert.deepEqual(notice.titles, ["人工智能ai研究"]);
+});
+
+test("buildNewEntriesNotice matches an accented topic whichever way it is encoded", () => {
+  const notice = buildNewEntriesNotice(
+    {
+      event_type: "new_entries",
+      entries: [
+        // Decomposed: e plus a combining acute.
+        entry(1, { title: "cafe\u0301 society" }),
+        entry(2, { title: "cafeteria" }),
+      ],
+    },
+    { profile: { mutedAuthors: [], mutedTags: [], topics: ["café"] } },
+  );
+  assert.equal(notice.count, 1);
+  assert.deepEqual(notice.titles, ["cafe\u0301 society"]);
+});
+
+test("a long author name survives normalization, an absurd one is dropped", () => {
+  const longName = "a".repeat(120);
+  const absurdName = "b".repeat(300);
+  const profile = normalizeProfile({
+    mutedAuthors: [longName, absurdName],
+    mutedTags: [],
+    topics: [],
+  });
+
+  assert.deepEqual(profile.mutedAuthors, [longName]);
+  assert.equal(scoreEntry({ author: longName }, profile), 0);
+  assert.equal(scoreEntry({ author: absurdName }, profile), 1);
 });

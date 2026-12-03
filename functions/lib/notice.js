@@ -2,6 +2,8 @@
 // The notification only needs a count and a few titles; the service worker
 // turns this into localized text.
 
+import { scoreEntry } from "./profile.js";
+
 export const NOTICE_TITLE_LIMIT = 3;
 const TITLE_MAX_CHARS = 120;
 
@@ -17,7 +19,7 @@ function cleanTitle(value) {
 
 export function buildNewEntriesNotice(
   payload,
-  { maxTitles = NOTICE_TITLE_LIMIT, hiddenFeedIds = [] } = {},
+  { maxTitles = NOTICE_TITLE_LIMIT, hiddenFeedIds = [], profile = null } = {},
 ) {
   if (!payload || payload.event_type !== "new_entries") return null;
   // Feeds the reader hid globally must stay silent, exactly like the in-app
@@ -26,16 +28,25 @@ export function buildNewEntriesNotice(
   // a webhook's feed id is not guaranteed to match the entry's feed_id.
   const hidden = new Set(hiddenFeedIds.map((id) => Number(id)));
   const entries = Array.isArray(payload.entries) ? payload.entries : [];
-  const unread = entries.filter(
-    (entry) =>
-      (!entry?.status || entry.status === "unread") &&
-      !hidden.has(Number(entry?.feed_id)),
-  );
+  const unread = entries
+    .filter(
+      (entry) =>
+        (!entry?.status || entry.status === "unread") &&
+        !hidden.has(Number(entry?.feed_id)),
+    )
+    .map((entry) => ({ entry, score: scoreEntry(entry, profile) }))
+    .filter(({ score }) => score > 0)
+    // Best match first, so the titles the notification shows are the ones the
+    // reader's own history points at.
+    .sort((a, b) => b.score - a.score);
   if (unread.length === 0) return null;
 
   return {
     count: unread.length,
-    titles: unread.map((entry) => cleanTitle(entry.title)).filter(Boolean).slice(0, maxTitles),
+    titles: unread
+      .map(({ entry }) => cleanTitle(entry.title))
+      .filter(Boolean)
+      .slice(0, maxTitles),
     url: "/",
   };
 }

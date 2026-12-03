@@ -11,8 +11,16 @@ import { filteredArticles } from "@/stores/articlesStore.js";
 import { useIsMedium } from "@/hooks/use-mobile.jsx";
 import {
   buildSignals,
+  countSignals,
+  hasEnoughSignal,
+  rankChronological,
   rankForYou,
 } from "@/domain/personalization/personalization.js";
+import {
+  pruneInteractions,
+  summarizeRows,
+} from "@/domain/personalization/interactions.js";
+import { isSuppressed } from "@/domain/personalization/personalization.js";
 import ArticleCard from "@/components/ArticleList/components/ArticleCard.jsx";
 import ReadingLayout from "@/components/ReadingLayout.jsx";
 import ArticleView from "@/components/ArticleView/ArticleView.jsx";
@@ -116,9 +124,30 @@ export default function ForYouList() {
     [],
   );
   const feeds = useLiveQuery(() => db.feeds.toArray(), []);
+  // Distinct articles the reader actually opened. One row is written per
+  // mount, so the count has to dedupe by key.
+  const openedCount = useLiveQuery(async () => {
+    const rows = await db.interactions.where("kind").equals("opened").toArray();
+    return new Set(rows.map((row) => row.key)).size;
+  }, []);
+  // Passive events for every article, summarized once per change. Pruning
+  // keeps this bounded to the last 30 days.
+  const engagement = useLiveQuery(async () => {
+    const rows = await db.interactions.toArray();
+    return summarizeRows(rows);
+  }, []);
+  const suppressions = useLiveQuery(async () => {
+    const rows = await db.suppressions.toArray();
+    return new Map(rows.map((row) => [row.key, row]));
+  }, []);
   const activeRef = useRef(null);
   const [items, setItems] = useState([]);
   const [hasSignal, setHasSignal] = useState(false);
+
+  // Passive history is only useful while recent; prune on the way in.
+  useEffect(() => {
+    void pruneInteractions();
+  }, []);
 
   const visibleFeedIds = useMemo(() => {
     if (!feeds) return null;
@@ -129,7 +158,29 @@ export default function ForYouList() {
     );
   }, [feeds, showHiddenFeeds]);
 
-  const isLoading = !articles || !starred || !read || !visibleFeedIds;
+  const isLoading =
+    !articles ||
+    !starred ||
+    !read ||
+    !visibleFeedIds ||
+    engagement === undefined ||
+    openedCount === undefined ||
+    suppressions === undefined;
+
+  // Both mute levels zero a feed's score, not just hide_globally, and a
+  // globally hidden feed only stays in For You while hidden feeds are shown.
+  const feedStates = useMemo(() => {
+    if (!feeds) return new Map();
+    return new Map(
+      feeds.map((feed) => [
+        feed.id,
+        {
+          hideGlobally: !showHiddenFeeds && feed.hide_globally,
+          disabled: feed.disabled,
+        },
+      ]),
+    );
+  }, [feeds, showHiddenFeeds]);
 
   // Keep articles that were already ranked even after they are read: marking
   // an article read while scrolling would otherwise drop it from the list
@@ -150,7 +201,36 @@ export default function ForYouList() {
       history.set(article.id, article);
     }
     const signals = buildSignals({ articles: [...history.values()] });
-    const ranked = rankForYou({ articles: scoped, signals, limit: 50 });
+    // The gate counts every article the reader has a signal for, including
+    // unread ones the ranking history above does not cover.
+    const signalArticles = new Map();
+    for (const article of [...articles, ...starred, ...read]) {
+      signalArticles.set(article.id, article);
+    }
+    const { signalCount } = countSignals({
+      articles: [...signalArticles.values()],
+      openedCount,
+    });
+    const showForYou = hasEnoughSignal(signalCount);
+    const ranked = showForYou
+      ? rankForYou({
+          articles: scoped,
+          signals,
+          engagement,
+          feedStates,
+          suppressions,
+          limit: 50,
+        })
+      : // Below the signal threshold the same mutes still apply: a muted
+        // author, tag, or feed must not reappear in plain chronological order.
+        rankChronological({
+          articles: scoped.filter((article) => {
+            if (isSuppressed(article, suppressions)) return false;
+            const state = feedStates.get(article.feedId);
+            return !state?.hideGlobally && !state?.disabled;
+          }),
+          limit: 50,
+        });
 
     // Refresh retained rows from the latest local copy so read and star
     // changes show up, and drop rows that are gone or out of scope.
@@ -164,7 +244,15 @@ export default function ForYouList() {
     for (const [id, item] of rankedRef.current) {
       if (merged.has(id)) continue;
       const fresh = latest.get(id);
-      if (!fresh || !visibleFeedIds.has(fresh.feedId)) continue;
+      const feedState = feedStates.get(fresh?.feedId);
+      if (
+        !fresh ||
+        !visibleFeedIds.has(fresh.feedId) ||
+        feedState?.hideGlobally ||
+        feedState?.disabled ||
+        isSuppressed(fresh, suppressions)
+      )
+        continue;
       // Keep an article that is still unread even if it dropped out of the
       // ranking: scrolling marks articles read, and removing rows under the
       // cursor breaks keyboard navigation. A read article is kept only while
@@ -175,17 +263,24 @@ export default function ForYouList() {
     }
     rankedRef.current = merged;
 
-    const ordered = [...merged.values()]
-      .sort(
-        (a, b) =>
-          b.score - a.score ||
-          b.publishedAt - a.publishedAt ||
-          b.article.id - a.article.id,
-      )
-      .slice(0, 50);
+    // Preserve the ranker's MMR order. Newly ranked rows were inserted first;
+    // retained rows follow them so scrolling does not evict the current item.
+    const ordered = [...merged.values()].slice(0, 50);
     setItems(ordered);
-    setHasSignal(Boolean(signals.hasSignal));
-  }, [articles, starred, read, visibleFeedIds, isLoading, articleId, isMedium]);
+    setHasSignal(showForYou);
+  }, [
+    articles,
+    starred,
+    read,
+    openedCount,
+    engagement,
+    feedStates,
+    suppressions,
+    visibleFeedIds,
+    isLoading,
+    articleId,
+    isMedium,
+  ]);
 
   // Keep the shared list in sync so keyboard navigation and the reader panel
   // follow the ranked order instead of the feed order.

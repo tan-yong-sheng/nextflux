@@ -18,15 +18,60 @@ import {
 } from "@/domain/preferences/settingsBackup";
 import { datedFilename, downloadFile } from "@/lib/download";
 import { reportError } from "@/lib/errors";
+import { exportProfile, importProfile } from "@/domain/personalization/interactions";
+import { MAX_PROFILE_BYTES } from "@/domain/personalization/profile";
 
 export default function Backup() {
   const { t, i18n } = useTranslation();
   const online = useStore(isOnline);
   const inputRef = useRef(null);
+  const profileInputRef = useRef(null);
   const [busy, setBusy] = useState(null);
   const [pending, setPending] = useState(null);
   const [filename, setFilename] = useState("");
   const key = (name) => `settings.backup.${name}`;
+
+  const exportRecommendationProfile = async () => {
+    setBusy("profile-export");
+    try {
+      const profile = await exportProfile();
+      downloadFile(
+        JSON.stringify(profile, null, 2),
+        datedFilename("recommendations", "json"),
+        "application/json;charset=utf-8",
+      );
+      toast.success(t(key("exportSuccess")));
+    } catch (error) {
+      reportError(error, "backup.exportProfile");
+      toast.error(t(key("exportFailed")));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const readRecommendationProfile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setBusy("profile-import");
+    try {
+      if (file.size > MAX_PROFILE_BYTES) throw new Error("profileTooLarge");
+      const result = await importProfile(await file.text());
+      toast.success(
+        t(key("profileImported"), {
+          interactions: result.interactionsAdded,
+          mutes: result.suppressionsAdded,
+        }),
+      );
+    } catch (error) {
+      const known = ["profileTooLarge", "invalidProfile", "notAProfile", "unsupportedVersion"];
+      const reason = known.includes(error.message) ? error.message : "invalidProfile";
+      reportError(error, "backup.importProfile");
+      toast.error(t(key(reason)));
+    } finally {
+      setBusy(null);
+    }
+  };
 
   const exportSubscriptions = async () => {
     setBusy("opml");
@@ -189,6 +234,61 @@ export default function Backup() {
           aria-label={t(key("restoreSettings"))}
           className="hidden"
           onChange={readBackup}
+        />
+      </section>
+      <Separator className="my-2" />
+      <section
+        className="flex flex-col gap-4"
+        aria-labelledby="backup-recommendations-title"
+      >
+        <div className="flex flex-col gap-1.5">
+          <h3
+            id="backup-recommendations-title"
+            className="text-sm font-semibold"
+          >
+            {t(key("recommendations"))}
+          </h3>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {t(key("recommendationsDescription"))}
+          </p>
+        </div>
+        <div className="flex flex-col items-start min-[769px]:flex-row min-[769px]:flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={exportRecommendationProfile}
+            disabled={!!busy || !!pending}
+            aria-busy={busy === "profile-export"}
+          >
+            {busy === "profile-export" ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <Download data-icon="inline-start" />
+            )}
+            {t(key("exportRecommendations"))}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => profileInputRef.current?.click()}
+            disabled={!!busy || !!pending}
+            aria-busy={busy === "profile-import"}
+          >
+            {busy === "profile-import" ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RotateCcw data-icon="inline-start" />
+            )}
+            {t(key("importRecommendations"))}
+          </Button>
+        </div>
+        <input
+          ref={profileInputRef}
+          type="file"
+          accept=".json,application/json"
+          aria-label={t(key("importRecommendations"))}
+          className="hidden"
+          onChange={readRecommendationProfile}
         />
       </section>
       <Separator className="my-2" />

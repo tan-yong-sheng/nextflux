@@ -269,5 +269,14 @@ function cancelSync() {
 }
 
 export function forceSync() {
-  return sync();
+  // A sync already running may have read the data before the change that
+  // asked for this one (a feed toggle, a refresh), so wait for it and run a
+  // fresh pass instead of joining a run that cannot see the new state.
+  const pending = inFlight;
+  if (!pending) return sync();
+  // Logout aborts the run it was waiting on and closes the database; starting a
+  // fresh sync then would read with the old session, so an aborted run ends here.
+  const signal = controller?.signal;
+  const rerun = () => (signal?.aborted ? Promise.resolve() : sync());
+  return pending.then(rerun, rerun);
 }

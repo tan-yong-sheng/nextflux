@@ -37,19 +37,19 @@ const main = await read("../src/main.jsx");
 const general = await read("../src/components/Settings/General.jsx");
 
 test("the subscription decision is made before any subscription work", () => {
-  const body = functionBody(pushService, "subscribeToPush");
+  const body = functionBody(pushService, "subscribeNow");
   const decision = body.indexOf("subscriptionPlan(");
-  assert.notEqual(decision, -1, "subscribeToPush does not consult the plan");
+  assert.notEqual(decision, -1, "subscribeNow does not consult the plan");
 
   // Everything that talks to the browser or the server must come after the
   // decision, or the gate is decorative.
   for (const work of [
     "fetchVapidKey(",
     "pushManager.subscribe(",
-    "postJson(SUBSCRIBE_PATH",
+    "SUBSCRIBE_PATH",
   ]) {
     const position = body.indexOf(work);
-    assert.notEqual(position, -1, `${work} is missing from subscribeToPush`);
+    assert.notEqual(position, -1, `${work} is missing from subscribeNow`);
     assert.ok(
       decision < position,
       `${work} runs before the plan is decided`,
@@ -58,7 +58,7 @@ test("the subscription decision is made before any subscription work", () => {
 });
 
 test("an existing subscription is checked and re-registered before it is trusted", () => {
-  const body = functionBody(pushService, "subscribeToPush");
+  const body = functionBody(pushService, "subscribeNow");
   const adopt = body.slice(body.indexOf('plan === "adopt"'));
   const branch = adopt.slice(0, adopt.indexOf("return \"subscribed\""));
 
@@ -75,7 +75,8 @@ test("an existing subscription is checked and re-registered before it is trusted
     "a key mismatch does not fall back to the local notice",
   );
 
-  const register = branch.indexOf("postJson(SUBSCRIBE_PATH");
+  // The call is spread over lines, so the path alone locates the write.
+  const register = branch.indexOf("SUBSCRIBE_PATH");
   const trust = branch.indexOf("activeSubscription = existing;");
   assert.notEqual(register, -1, "the adopted subscription is never registered");
   assert.notEqual(trust, -1, "the adopted subscription is never recorded as active");
@@ -90,7 +91,7 @@ test("an existing subscription is checked and re-registered before it is trusted
 });
 
 test("a stale subscription stops suppressing the local notice", () => {
-  const body = functionBody(pushService, "subscribeToPush");
+  const body = functionBody(pushService, "subscribeNow");
   // Both "nothing is delivering" answers have to clear the record, or the
   // sync run keeps quiet while no push arrives.
   for (const answer of ['"unsupported"', '"denied"']) {
