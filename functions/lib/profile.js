@@ -13,8 +13,10 @@ function stringList(value, cap, maxChars) {
   const seen = new Set();
   for (const item of value) {
     if (typeof item !== "string") continue;
-    const text = item.trim().slice(0, maxChars);
-    if (!text || seen.has(text)) continue;
+    // Overlong terms are dropped, not truncated: a 40-character prefix of a
+    // 41-character mute would never equal the webhook value it should block.
+    const text = item.trim();
+    if (!text || text.length > maxChars || seen.has(text)) continue;
     seen.add(text);
     out.push(text);
     if (out.length >= cap) break;

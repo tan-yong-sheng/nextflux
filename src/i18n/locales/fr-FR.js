@@ -86,6 +86,9 @@ export default {
     feedDisable: "Désactiver le flux",
     disableFeed: "Désactiver le flux",
     enableFeed: "Réactiver le flux",
+    feedDisabled: "Flux désactivé",
+    toggleDisabledUnsupported:
+      "Ce serveur Miniflux ne prend pas en charge la désactivation des flux.",
     feedDisableDescription:
       "Arrêter la récupération de ce flux ; ses articles existants restent visibles",
     feedTitlePlaceholder: "Veuillez entrer le titre du flux",
@@ -184,7 +187,7 @@ export default {
     title: "Pour vous",
     summary_one: "{{count}} article sélectionné pour vous",
     summary_other: "{{count}} articles sélectionnés pour vous",
-    summaryWithoutSignal: "Mettez quelques articles en favoris pour obtenir des suggestions",
+    summaryWithoutSignal: "Aucune suggestion pour le moment - lisez quelques articles et elles suivront.",
     oftenRead: "souvent lu",
     muteAuthor: "Masquer l'auteur {{name}}",
     unmuteAuthor: "Réafficher l'auteur {{name}}",
@@ -316,9 +319,10 @@ export default {
       exportRecommendations: "Exporter le profil",
       importRecommendations: "Importer le profil",
       profileImported:
-        "Profil importé : {{interactions}} événements de lecture, {{mutes}} masquages ajoutés.",
+        "Profil importé : événements de lecture {{interactions}}, masquages ajoutés {{mutes}}.",
       notAProfile:
         "Ce fichier n'est pas un profil de recommandation Nextflux.",
+      profileTooLarge: "Les profils de recommandation ne doivent pas dépasser 5 Mo.",
       invalidProfile:
         "Ce profil de recommandation n'a pas pu être lu.",
       migrationDescription:

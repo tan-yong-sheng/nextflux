@@ -1,6 +1,5 @@
 import { db } from "@/db/database.js";
 import { reportError } from "@/lib/errors.js";
-import { summarizeRows } from "./engagement.js";
 import { buildProfileExport, parseProfileExport } from "./profile.js";
 
 // Re-exported so callers need one import for both halves of the feature.
@@ -36,18 +35,6 @@ export async function recordSuppression({
   } catch (error) {
     reportError(error, "interactions.suppression");
   }
-}
-
-export async function loadEngagement(keys) {
-  const unique = [...new Set(keys.filter(Boolean))];
-  if (!unique.length) return new Map();
-  const rows = await db.interactions.where("key").anyOf(unique).toArray();
-  return summarizeRows(rows);
-}
-
-export async function loadSuppressions() {
-  const rows = await db.suppressions.toArray();
-  return new Map(rows.map((row) => [row.key, row]));
 }
 
 // Passive history is only useful while it is recent; the ranking decays it

@@ -11,7 +11,7 @@ export const PROFILE_FORMAT = "nextflux-recommendation";
 export const PROFILE_VERSION = 1;
 export const MAX_PROFILE_BYTES = 5 * 1024 * 1024;
 
-const toIso = (at) => (at ? new Date(at).toISOString() : null);
+const toIso = (at) => (at === null || at === undefined ? null : new Date(at).toISOString());
 
 const toMs = (value) => {
   const ms = typeof value === "number" ? value : Date.parse(value);
@@ -35,12 +35,16 @@ export function buildProfileExport({
       starred: [...starred],
       shared: [...shared],
     },
-    interactions: interactions.map((row) => ({
-      url: row.key,
-      kind: row.kind,
-      at: toIso(row.at),
-      ...(row.dwellMs ? { dwellMs: row.dwellMs } : {}),
-    })),
+    // An "entry:<id>" key is a Miniflux id that means nothing on another
+    // server, so it never leaves the device.
+    interactions: interactions
+      .filter((row) => !String(row.key).startsWith("entry:"))
+      .map((row) => ({
+        url: row.key,
+        kind: row.kind,
+        at: toIso(row.at),
+        ...(row.dwellMs ? { dwellMs: row.dwellMs } : {}),
+      })),
     suppressions: suppressions.map((row) => ({
       key: row.key,
       kind: row.kind,
@@ -75,8 +79,8 @@ export function parseProfileExport(text) {
   if (!data || data.format !== PROFILE_FORMAT) {
     throw new Error("notAProfile");
   }
-  const version = Number(data.version);
-  if (!Number.isFinite(version) || version > PROFILE_VERSION) {
+  const version = data.version;
+  if (!Number.isInteger(version) || version < 1 || version > PROFILE_VERSION) {
     throw new Error("unsupportedVersion");
   }
 
@@ -85,7 +89,7 @@ export function parseProfileExport(text) {
   for (const row of Array.isArray(data.interactions) ? data.interactions : []) {
     const key = typeof row?.url === "string" ? row.url.trim() : "";
     const at = toMs(row?.at);
-    if (!key || !row?.kind || at === null) {
+    if (!key || !row?.kind || at === null || key.startsWith("entry:")) {
       dropped += 1;
       continue;
     }
@@ -93,7 +97,8 @@ export function parseProfileExport(text) {
       key,
       kind: String(row.kind),
       at,
-      dwellMs: Number.isFinite(row.dwellMs) ? row.dwellMs : null,
+      dwellMs:
+        Number.isFinite(row.dwellMs) && row.dwellMs >= 0 ? row.dwellMs : null,
     });
   }
 

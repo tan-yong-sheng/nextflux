@@ -65,7 +65,9 @@ const FeedItem = ({ feed }) => {
                     {feed.disabled && (
                       <span
                         className="text-muted-foreground"
-                        title={t("feed.feedDisable")}
+                        title={t("feed.feedDisabled")}
+                        role="img"
+                        aria-label={t("feed.feedDisabled")}
                       >
                         <Pause className="size-4" />
                       </span>

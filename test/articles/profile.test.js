@@ -26,17 +26,13 @@ test("buildProfileExport keys every row by URL, not by entry id", () => {
   assert.equal(profile.format, PROFILE_FORMAT);
   assert.equal(profile.version, 1);
   assert.equal(profile.minifluxUrl, "https://rss.example.com");
+  // An entry id is local to one Miniflux server, so it never leaves the device.
+  assert.equal(profile.interactions.length, 1);
   assert.deepEqual(profile.interactions[0], {
     url: "https://blog.example.com/post/3",
     kind: "opened",
     at: "2024-05-01T10:00:00.000Z",
     dwellMs: 8400,
-  });
-  // No dwell means no dwell key at all, so the file stays readable.
-  assert.deepEqual(profile.interactions[1], {
-    url: "entry:12345",
-    kind: "impression",
-    at: "2024-05-01T10:00:00.000Z",
   });
   assert.deepEqual(profile.suppressions, [
     { key: "tag:rust", kind: "tag", at: "2024-05-01T10:00:00.000Z", ref: "rust" },
@@ -100,6 +96,42 @@ test("parseProfileExport drops rows it cannot key or date", () => {
     ["https://blog.example.com/c"],
   );
   assert.equal(parsed.dropped, 3);
+});
+
+test("parseProfileExport rejects entry ids, negative dwell and malformed versions", () => {
+  const parsed = parseProfileExport(
+    JSON.stringify({
+      format: PROFILE_FORMAT,
+      version: 1,
+      interactions: [
+        // A Miniflux entry id means nothing on another server.
+        { url: "entry:12345", kind: "opened", at: "2024-05-01T10:00:00Z" },
+        {
+          url: "https://blog.example.com/a",
+          kind: "dwell",
+          at: "2024-05-01T10:00:00Z",
+          dwellMs: -500,
+        },
+      ],
+    }),
+  );
+
+  assert.deepEqual(parsed.interactions, [
+    {
+      key: "https://blog.example.com/a",
+      kind: "dwell",
+      at: Date.parse("2024-05-01T10:00:00Z"),
+      dwellMs: null,
+    },
+  ]);
+  assert.equal(parsed.dropped, 1);
+
+  for (const version of [null, -1, 1.5, "1"]) {
+    assert.throws(
+      () => parseProfileExport(JSON.stringify({ format: PROFILE_FORMAT, version })),
+      /unsupportedVersion/,
+    );
+  }
 });
 
 test("duplicate rows of the same kind and instant collapse to one", () => {

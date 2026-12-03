@@ -332,7 +332,9 @@ function mmrOrder(scored, limit) {
         const similarity = jaccard(candidate.tokens, item.tokens);
         if (similarity > redundancy) redundancy = similarity;
       }
-      const value = candidate.score * (1 - MMR_LAMBDA * redundancy);
+      // Redundancy is an additive penalty: multiplying a negative (skipped)
+      // score would make overlapping articles more attractive, not less.
+      const value = candidate.score - MMR_LAMBDA * redundancy;
       if (value > bestValue) {
         bestValue = value;
         bestIndex = i;

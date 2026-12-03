@@ -84,6 +84,8 @@ export default {
     feedDisable: "停用订阅",
     disableFeed: "停用订阅",
     enableFeed: "启用订阅",
+    feedDisabled: "订阅已禁用",
+    toggleDisabledUnsupported: "此 Miniflux 服务器不支持禁用订阅。",
     feedDisableDescription: "停止抓取此订阅；已有文章仍然可见",
     feedTitlePlaceholder: "请输入订阅标题",
     feedCategoryPlaceholder: "请选择分类",
@@ -180,7 +182,7 @@ export default {
   forYou: {
     title: "为你推荐",
     summary: "为你挑选了 {{count}} 篇文章",
-    summaryWithoutSignal: "收藏几篇文章即可获得推荐",
+    summaryWithoutSignal: "暂无推荐 - 阅读几篇文章后即可生成推荐。",
     oftenRead: "常读",
     muteAuthor: "屏蔽作者 {{name}}",
     unmuteAuthor: "取消屏蔽作者 {{name}}",
@@ -307,6 +309,7 @@ export default {
       profileImported: "已导入配置：{{interactions}} 条阅读记录，{{mutes}} 条屏蔽。",
       notAProfile: "该文件不是 Nextflux 推荐配置文件。",
       invalidProfile: "无法读取该推荐配置文件。",
+      profileTooLarge: "推荐配置文件不能超过 5 MB。",
       migrationDescription:
         "OPML 和设置备份不包含文章正文、已读状态、收藏、订阅源高级规则或第三方服务配置。文章及阅读状态由 Miniflux 保存；迁移这些数据需备份 Miniflux 数据库。",
       backupGuide: "Miniflux 官方备份指南",

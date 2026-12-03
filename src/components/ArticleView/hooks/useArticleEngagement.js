@@ -22,11 +22,14 @@ export default function useArticleEngagement(article) {
 
     let accumulated = 0;
     let last = Date.now();
+    let visible = document.visibilityState === "visible";
     void recordInteraction({ key, kind: "opened" });
 
+    // Background time is not reading time: a tab left open on an article must
+    // not earn it the dwell that ranks it first.
     const flush = () => {
       const now = Date.now();
-      accumulated += now - last;
+      if (visible) accumulated += now - last;
       last = now;
       if (accumulated <= 0) return;
       const dwellMs = accumulated;
@@ -36,8 +39,13 @@ export default function useArticleEngagement(article) {
 
     const interval = setInterval(flush, DWELL_FLUSH_MS);
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") flush();
-      else last = Date.now();
+      if (document.visibilityState === "hidden") {
+        flush();
+        visible = false;
+      } else {
+        last = Date.now();
+        visible = true;
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
 

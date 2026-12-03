@@ -265,6 +265,11 @@ export async function subscribeToPush() {
   return "subscribed";
 }
 
+// The sync runs this after every automatic sync, and almost none of
+// those change what the server needs, so the last posted state is remembered
+// and an identical one costs no request at all.
+let lastSyncedPushState = null;
+
 /**
  * Report the current hidden feeds to the server. The reader can hide or show
  * a feed at any time, so the device refreshes its record after each sync.
@@ -272,13 +277,21 @@ export async function subscribeToPush() {
 export async function syncPushHiddenFeeds() {
   const registration = await currentRegistration();
   const subscription = await registration?.pushManager?.getSubscription?.();
-  if (!subscription) return "unsubscribed";
+  if (!subscription) {
+    lastSyncedPushState = null;
+    return "unsubscribed";
+  }
   try {
+    const hidden = await hiddenFeedIds();
+    const profile = await pushProfile();
+    const state = JSON.stringify({ hidden, profile });
+    if (state === lastSyncedPushState) return "subscribed";
     await postJson(SUBSCRIBE_PATH, {
       ...subscription.toJSON(),
-      hiddenFeedIds: await hiddenFeedIds(),
-      profile: await pushProfile(),
+      hiddenFeedIds: hidden,
+      profile,
     });
+    lastSyncedPushState = state;
     return "subscribed";
   } catch (error) {
     reportError(error, "notifications.push");

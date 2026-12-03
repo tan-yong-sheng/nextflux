@@ -32,7 +32,7 @@ export default function Backup() {
   const key = (name) => `settings.backup.${name}`;
 
   const exportRecommendationProfile = async () => {
-    setBusy("profile");
+    setBusy("profile-export");
     try {
       const profile = await exportProfile();
       downloadFile(
@@ -53,9 +53,9 @@ export default function Backup() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    setBusy("profile");
+    setBusy("profile-import");
     try {
-      if (file.size > MAX_PROFILE_BYTES) throw new Error("fileTooLarge");
+      if (file.size > MAX_PROFILE_BYTES) throw new Error("profileTooLarge");
       const result = await importProfile(await file.text());
       toast.success(
         t(key("profileImported"), {
@@ -64,8 +64,8 @@ export default function Backup() {
         }),
       );
     } catch (error) {
-      const known = ["fileTooLarge", "invalidProfile", "notAProfile", "unsupportedVersion"];
-      const reason = known.includes(error.message) ? error.message : "invalidBackup";
+      const known = ["profileTooLarge", "invalidProfile", "notAProfile", "unsupportedVersion"];
+      const reason = known.includes(error.message) ? error.message : "invalidProfile";
       reportError(error, "backup.importProfile");
       toast.error(t(key(reason)));
     } finally {
@@ -258,9 +258,9 @@ export default function Backup() {
             size="sm"
             onClick={exportRecommendationProfile}
             disabled={!!busy || !!pending}
-            aria-busy={busy === "profile"}
+            aria-busy={busy === "profile-export"}
           >
-            {busy === "profile" ? (
+            {busy === "profile-export" ? (
               <Spinner data-icon="inline-start" />
             ) : (
               <Download data-icon="inline-start" />
@@ -272,8 +272,13 @@ export default function Backup() {
             size="sm"
             onClick={() => profileInputRef.current?.click()}
             disabled={!!busy || !!pending}
+            aria-busy={busy === "profile-import"}
           >
-            <RotateCcw data-icon="inline-start" />
+            {busy === "profile-import" ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <RotateCcw data-icon="inline-start" />
+            )}
             {t(key("importRecommendations"))}
           </Button>
         </div>

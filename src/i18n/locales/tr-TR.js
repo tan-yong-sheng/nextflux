@@ -86,6 +86,9 @@ export default {
     feedDisable: "Beslemeyi devre dışı bırak",
     disableFeed: "Beslemeyi devre dışı bırak",
     enableFeed: "Beslemeyi etkinleştir",
+    feedDisabled: "Besleme devre dışı",
+    toggleDisabledUnsupported:
+      "Bu Miniflux sunucusu beslemeleri devre dışı bırakmayı desteklemiyor.",
     feedDisableDescription:
       "Bu beslemenin alınmasını durdur; mevcut makaleleri görünür kalır",
     feedTitlePlaceholder: "Lütfen besleme başlığını girin",
@@ -183,13 +186,13 @@ export default {
   forYou: {
     title: "Senin için",
     summary: "Senin için {{count}} makale seçildi",
-    summaryWithoutSignal: "Öneri almak için birkaç makaleyi yıldızla",
+    summaryWithoutSignal: "Şu an öneri yok - birkaç makale okuyun, öneriler gelir.",
     oftenRead: "sık okunan",
-    muteAuthor: "{{name}} yazarını sessize al",
-    unmuteAuthor: "{{name}} yazarının sessize almasını kaldır",
+    muteAuthor: "{{name}} adlı yazarı sessize al",
+    unmuteAuthor: "{{name}} adlı yazarı sessizden çıkar",
     muteTag: "Bir etiketi sessize al",
     muteTagNamed: "{{name}} etiketini sessize al",
-    unmuteTag: "{{name}} etiketinin sessize almasını kaldır",
+    unmuteTag: "{{name}} etiketini sessizden çıkar",
     empty: "Henüz öneri yok — birkaç makaleyi yıldızla, liste dolsun.",
   },
   articleView: {
@@ -315,6 +318,7 @@ export default {
         "Profil içe aktarıldı: {{interactions}} okuma olayı, {{mutes}} sessize alma eklendi.",
       notAProfile: "Bu dosya bir Nextflux öneri profili değil.",
       invalidProfile: "Bu öneri profili okunamadı.",
+      profileTooLarge: "Öneri profilleri en fazla 5 MB olabilir.",
       migrationDescription:
         "Bu yedekler makaleleri, okuma durumunu, yıldızları, gelişmiş akış kurallarını ve üçüncü taraf hizmet ayarlarını içermez. Bu verileri taşımak için Miniflux veritabanını yedekleyin.",
       backupGuide: "Miniflux resmî yedekleme kılavuzu",

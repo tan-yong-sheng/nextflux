@@ -164,18 +164,23 @@ export default function ForYouList() {
     !read ||
     !visibleFeedIds ||
     engagement === undefined ||
-    openedCount === undefined;
+    openedCount === undefined ||
+    suppressions === undefined;
 
-  // Both mute levels zero a feed's score, not just hide_globally.
+  // Both mute levels zero a feed's score, not just hide_globally, and a
+  // globally hidden feed only stays in For You while hidden feeds are shown.
   const feedStates = useMemo(() => {
     if (!feeds) return new Map();
     return new Map(
       feeds.map((feed) => [
         feed.id,
-        { hideGlobally: feed.hide_globally, disabled: feed.disabled },
+        {
+          hideGlobally: !showHiddenFeeds && feed.hide_globally,
+          disabled: feed.disabled,
+        },
       ]),
     );
-  }, [feeds]);
+  }, [feeds, showHiddenFeeds]);
 
   // Keep articles that were already ranked even after they are read: marking
   // an article read while scrolling would otherwise drop it from the list
@@ -216,7 +221,16 @@ export default function ForYouList() {
           suppressions,
           limit: 50,
         })
-      : rankChronological({ articles: scoped, limit: 50 });
+      : // Below the signal threshold the same mutes still apply: a muted
+        // author, tag, or feed must not reappear in plain chronological order.
+        rankChronological({
+          articles: scoped.filter((article) => {
+            if (isSuppressed(article, suppressions)) return false;
+            const state = feedStates.get(article.feedId);
+            return !state?.hideGlobally && !state?.disabled;
+          }),
+          limit: 50,
+        });
 
     // Refresh retained rows from the latest local copy so read and star
     // changes show up, and drop rows that are gone or out of scope.

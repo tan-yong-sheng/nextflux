@@ -269,5 +269,13 @@ function cancelSync() {
 }
 
 export function forceSync() {
-  return sync();
+  // A sync already running may have read the data before the change that
+  // asked for this one (a feed toggle, a refresh), so wait for it and run a
+  // fresh pass instead of joining a run that cannot see the new state.
+  const pending = inFlight;
+  if (!pending) return sync();
+  return pending.then(
+    () => sync(),
+    () => sync(),
+  );
 }

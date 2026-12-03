@@ -9,22 +9,33 @@ import { buildSignals } from "@/domain/personalization/personalization.js";
 const MAX_MUTES = 100;
 const MAX_TOPICS = 40;
 
+// Mutes are capped, so the cap has to keep the newest ones: sorting by key
+// would drop a mute the reader set a minute ago because of its spelling.
+const newestRefs = (rows, kind) =>
+  rows
+    .filter((row) => row.kind === kind && row.ref)
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
+    .map((row) => String(row.ref));
+
 export async function buildPushProfile() {
-  const [suppressions, articles] = await Promise.all([
+  // Only starred and read articles feed the topic counts, and both are
+  // indexed: loading the whole table here would read every unread body too.
+  const [suppressions, starred, read] = await Promise.all([
     db.suppressions.toArray(),
-    db.articles.toArray(),
+    db.articles.where("starred").equals(1).toArray(),
+    db.articles.where("status").equals("read").toArray(),
   ]);
 
-  const mutedAuthors = [];
-  const mutedTags = [];
-  for (const row of suppressions) {
-    if (row.kind === "author" && row.ref) mutedAuthors.push(String(row.ref));
-    if (row.kind === "tag" && row.ref) mutedTags.push(String(row.ref));
-  }
+  const mutedAuthors = newestRefs(suppressions, "author");
+  const mutedTags = newestRefs(suppressions, "tag");
 
-  const history = articles.filter(
-    (article) => article.starred === 1 || article.status === "read",
-  );
+  const seen = new Set();
+  const history = [];
+  for (const article of [...starred, ...read]) {
+    if (seen.has(article.id)) continue;
+    seen.add(article.id);
+    history.push(article);
+  }
   const { topicCounts } = buildSignals({ articles: history });
   const topics = [...topicCounts.entries()]
     .sort((a, b) => b[1] - a[1])

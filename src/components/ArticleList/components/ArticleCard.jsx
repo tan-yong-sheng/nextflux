@@ -39,6 +39,7 @@ import {
   recordInteraction,
   recordSuppression,
 } from "@/domain/personalization/interactions.js";
+import { hasActivePushSubscription, syncPushHiddenFeeds } from "@/services/pushService.js";
 import { db } from "@/db/database.js";
 
 // One impression per article per session: the ranking only asks whether the
@@ -62,6 +63,9 @@ export default function ArticleCard({ article, priority = false }) {
   const toggleSuppression = async (key, kind, ref) => {
     if (suppressions.has(key)) await db.suppressions.delete(key);
     else await recordSuppression({ key, kind, ref });
+    // A mute that only reaches the push backend at the next scheduled sync
+    // lets one more notice through, so report it now.
+    if (hasActivePushSubscription()) void syncPushHiddenFeeds();
   };
   const {
     markAsReadOnScroll,
@@ -92,7 +96,7 @@ export default function ArticleCard({ article, priority = false }) {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.2) {
             if (timer) continue;
             timer = setTimeout(() => {
               timer = null;
@@ -311,7 +315,7 @@ export default function ArticleCard({ article, priority = false }) {
                 : t("common.markAsRead")}
             </ContextMenuItem>
           </ContextMenuGroup>
-          {(article.author || article.tags?.length) && (
+          {Boolean(article.author || article.tags?.length) && (
             <>
               <ContextMenuSeparator />
               <ContextMenuGroup>

@@ -27,13 +27,20 @@ export const handleToggleFeedDisabled = (feed) => {
 
   return toast.promise(
     (async () => {
-      await minifluxAPI.updateFeed(feed.id, { disabled });
+      const updated = await minifluxAPI.updateFeed(feed.id, { disabled });
+      // Older Miniflux releases ignore fields they do not know, so an update
+      // that comes back without the requested state would leave the toggle
+      // showing something the server never stored.
+      if (updated?.disabled !== disabled) throw new Error("feedToggleUnsupported");
       await forceSync();
     })(),
     {
       loading: i18next.t("common.loading"),
       success: i18next.t("common.success"),
-      error: i18next.t("common.error"),
+      error: (error) =>
+        error?.message === "feedToggleUnsupported"
+          ? i18next.t("feed.toggleDisabledUnsupported")
+          : i18next.t("common.error"),
     },
   );
 };

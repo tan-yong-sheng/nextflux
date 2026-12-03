@@ -310,6 +310,55 @@ test("rankForYou spreads near-identical titles apart", () => {
   );
 });
 
+test("rankForYou does not promote a skipped near-duplicate over a dissimilar article", () => {
+  const engagement = new Map(
+    [50, 51, 52].map((id) => [
+      `https://example.com/skipped-${id}`,
+      {
+        openedAt: null,
+        dwellMs: 0,
+        impressions: 2,
+        lastImpressionAt: Date.parse("2024-01-01T12:00:00Z"),
+      },
+    ]),
+  );
+  const signals = buildSignals({
+    articles: [article({ id: 1, starred: 1, title: "SQLite WAL mode" })],
+  });
+  const ranked = rankForYou({
+    signals,
+    engagement,
+    now: Date.parse("2024-01-02T00:00:00Z"),
+    articles: [
+      article({
+        id: 50,
+        url: "https://example.com/skipped-50",
+        title: "Advanced gardening tips",
+      }),
+      article({
+        id: 51,
+        url: "https://example.com/skipped-51",
+        title: "Advanced gardening tips",
+      }),
+      article({
+        id: 52,
+        url: "https://example.com/skipped-52",
+        title: "Completely unrelated old post",
+        published_at: "2020-01-01T00:00:00Z",
+        created_at: "2020-01-01T00:00:00Z",
+      }),
+    ],
+  });
+
+  // The duplicate copy is penalised for redundancy even though its raw score
+  // is negative: multiplying it would make it look better than the unrelated
+  // article, which is the bug this guards.
+  assert.deepEqual(
+    ranked.map((item) => item.article.id),
+    [51, 52, 50],
+  );
+});
+
 test("rankForYou falls back to recency when no unread article matches", () => {
   const signals = buildSignals({
     articles: [
