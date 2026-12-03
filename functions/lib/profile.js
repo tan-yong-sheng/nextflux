@@ -5,7 +5,9 @@
 
 const MAX_MUTES = 100;
 const MAX_TOPICS = 40;
-const MAX_TERM_CHARS = 40;
+// Long enough for any real author or tag name; the bound exists so one write
+// cannot fill the subscription record with megabytes of text.
+const MAX_TERM_CHARS = 200;
 
 function stringList(value, cap, maxChars) {
   if (!Array.isArray(value)) return [];
@@ -13,8 +15,8 @@ function stringList(value, cap, maxChars) {
   const seen = new Set();
   for (const item of value) {
     if (typeof item !== "string") continue;
-    // Overlong terms are dropped, not truncated: a 40-character prefix of a
-    // 41-character mute would never equal the webhook value it should block.
+    // Overlong terms are dropped, not truncated: a prefix of a long mute would
+    // never equal the webhook value it should block.
     const text = item.trim();
     if (!text || text.length > maxChars || seen.has(text)) continue;
     seen.add(text);
@@ -59,13 +61,16 @@ const CJK_CLASS =
 const SEPARATOR = `(?:[^\\p{L}\\p{N}\\p{M}]|[${CJK_CLASS}])`;
 
 const topicPatterns = new Map();
+const MAX_CACHED_PATTERNS = 256;
 
 function latinTopicPattern(wanted) {
   const cached = topicPatterns.get(wanted);
   if (cached) return cached;
   const escaped = wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(`(?:^|${SEPARATOR})${escaped}(?:${SEPARATOR}|$)`, "u");
-  // A profile carries at most 40 topics, so this cache cannot grow far past one.
+  // Topics come from a capped profile, but a worker lives for many requests,
+  // so the cache is bounded rather than trusted to stay small.
+  if (topicPatterns.size >= MAX_CACHED_PATTERNS) topicPatterns.clear();
   topicPatterns.set(wanted, pattern);
   return pattern;
 }

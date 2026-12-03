@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildNewEntriesNotice } from "../../functions/lib/notice.js";
+import { normalizeProfile, scoreEntry } from "../../functions/lib/profile.js";
 
 const entry = (id, extra = {}) => ({ id, status: "unread", title: `Entry ${id}`, ...extra });
 
@@ -217,4 +218,18 @@ test("buildNewEntriesNotice matches an accented topic whichever way it is encode
   );
   assert.equal(notice.count, 1);
   assert.deepEqual(notice.titles, ["cafe\u0301 society"]);
+});
+
+test("a long author name survives normalization, an absurd one is dropped", () => {
+  const longName = "a".repeat(120);
+  const absurdName = "b".repeat(300);
+  const profile = normalizeProfile({
+    mutedAuthors: [longName, absurdName],
+    mutedTags: [],
+    topics: [],
+  });
+
+  assert.deepEqual(profile.mutedAuthors, [longName]);
+  assert.equal(scoreEntry({ author: longName }, profile), 0);
+  assert.equal(scoreEntry({ author: absurdName }, profile), 1);
 });

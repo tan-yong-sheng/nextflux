@@ -182,7 +182,7 @@ export default {
   forYou: {
     title: "为你推荐",
     summary: "为你挑选了 {{count}} 篇文章",
-    summaryWithoutSignal: "暂无推荐 - 阅读几篇文章后即可生成推荐。",
+    summaryWithoutSignal: "正在了解你的阅读习惯 - 暂时按最新未读排序。",
     oftenRead: "常读",
     muteAuthor: "屏蔽作者 {{name}}",
     unmuteAuthor: "取消屏蔽作者 {{name}}",

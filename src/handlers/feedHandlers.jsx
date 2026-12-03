@@ -1,6 +1,7 @@
 import i18next from "i18next";
 import { toast } from "sonner";
 import minifluxAPI from "@/api/miniflux.js";
+import { feeds } from "@/stores/feedsStore.js";
 import { forceSync } from "@/stores/syncStore.js";
 
 export const handleRefresh = (feedId) => {
@@ -27,12 +28,15 @@ export const handleToggleFeedDisabled = (feed) => {
 
   return toast.promise(
     (async () => {
-      const updated = await minifluxAPI.updateFeed(feed.id, { disabled });
-      // Older Miniflux releases ignore fields they do not know, so an update
-      // that comes back without the requested state would leave the toggle
-      // showing something the server never stored.
-      if (updated?.disabled !== disabled) throw new Error("feedToggleUnsupported");
+      await minifluxAPI.updateFeed(feed.id, { disabled });
+      // The PUT echo is not evidence: a release that ignores the field answers
+      // with the old value or an empty body. The follow-up sync reloads the
+      // feed list, so read the stored state back and only trust that.
       await forceSync();
+      const stored = feeds.get().find((item) => item.id === feed.id);
+      if (stored && Boolean(stored.disabled) !== disabled) {
+        throw new Error("feedToggleUnsupported");
+      }
     })(),
     {
       loading: i18next.t("common.loading"),

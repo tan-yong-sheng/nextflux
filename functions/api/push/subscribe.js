@@ -5,7 +5,6 @@ import {
   normalizeSubscription,
   saveSubscription,
 } from "../../lib/subscriptions.js";
-import { normalizeProfile } from "../../lib/profile.js";
 
 export async function onRequestPost({ request, env }) {
   const auth = await requireMinifluxUser(request, env);
@@ -20,7 +19,9 @@ export async function onRequestPost({ request, env }) {
     auth.user.id,
     subscription,
     normalizeHiddenFeedIds(body.hiddenFeedIds),
-    normalizeProfile(body.profile),
+    // Left undefined when the device could not build a profile, so the server
+    // keeps the copy it already has rather than wiping it.
+    body.profile,
   );
 
   return json({ ok: true });

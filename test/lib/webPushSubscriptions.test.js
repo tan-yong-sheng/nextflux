@@ -198,3 +198,29 @@ test("deleteSubscription normalizes the endpoint before deleting", async () => {
 
   assert.equal((await listSubscriptions(env, 1)).length, 0);
 });
+
+test("saveSubscription keeps the stored profile when the write omits it", async () => {
+  const env = createEnv();
+  await saveSubscription(
+    env,
+    1,
+    subscription(),
+    [],
+    { mutedAuthors: ["a"], mutedTags: [], topics: ["rust"] },
+  );
+
+  // A device that could not build a profile this time sends no profile at all;
+  // the server keeps the one it already has instead of clearing it.
+  await saveSubscription(env, 1, subscription());
+  let [record] = await listSubscriptions(env, 1);
+  assert.deepEqual(record.profile, {
+    mutedAuthors: ["a"],
+    mutedTags: [],
+    topics: ["rust"],
+  });
+
+  // An explicit null still clears it.
+  await saveSubscription(env, 1, subscription(), [], null);
+  [record] = await listSubscriptions(env, 1);
+  assert.equal(record.profile, null);
+});

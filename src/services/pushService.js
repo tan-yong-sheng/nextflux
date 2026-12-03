@@ -74,21 +74,35 @@ async function hiddenFeedIds() {
   );
 }
 
-// The last profile built from stored history. A read failure must not look
-// like "this reader muted nothing": that would resurface every muted source
-// until the next successful sync.
+// The last profile built from stored history, and the last state posted to
+// the server. A read failure must not look like "this reader muted nothing":
+// the first build is kept, and once nothing has been built the profile is left
+// out of the write so the server keeps its copy.
 let lastBuiltProfile = null;
+// Overlapping builds (a subscribe racing a sync) must not let the older one
+// win the cache, so only the newest generation may write it.
+let profileBuildGeneration = 0;
 
 // The derived ranking profile, refreshed on every subscription write so a
 // mute made since the last sync reaches the push backend without a manual
-// re-subscribe.
+// re-subscribe. Returns null while nothing has ever built successfully.
 async function pushProfile() {
+  const generation = ++profileBuildGeneration;
   try {
-    lastBuiltProfile = pushProfilePayload(await buildPushProfile());
+    const payload = pushProfilePayload(await buildPushProfile());
+    if (generation === profileBuildGeneration) lastBuiltProfile = payload;
   } catch {
     // A profile is an optimization, never a reason to fail a subscription.
   }
-  return lastBuiltProfile ?? pushProfilePayload(null);
+  return lastBuiltProfile;
+}
+
+// The fields a subscription write can carry; an unknown profile is omitted so
+// the server keeps its copy rather than clearing it.
+function subscriptionBody(subscription, hidden, profile) {
+  const body = { ...subscription.toJSON(), hiddenFeedIds: hidden };
+  if (profile) body.profile = profile;
+  return body;
 }
 
 async function postJson(path, body, { keepalive = false } = {}) {
@@ -259,27 +273,38 @@ export async function subscribeToPush() {
     });
   }
 
-  await postJson(SUBSCRIBE_PATH, {
-    ...subscription.toJSON(),
-    // The webhook payload does not say which feeds the reader hides, so the
-    // device reports them and the server leaves those entries out.
-    hiddenFeedIds: await hiddenFeedIds(),
-    profile: await pushProfile(),
-  });
+  await postJson(
+    SUBSCRIBE_PATH,
+    subscriptionBody(subscription, await hiddenFeedIds(), await pushProfile()),
+  );
   activeSubscription = subscription;
   return "subscribed";
 }
 
 // The sync runs this after every automatic sync, and almost none of
 // those change what the server needs, so the last posted state is remembered
-// and an identical one costs no request at all.
+// and an identical one costs no request - but only briefly: the webhook drops
+// endpoints that answer 404/410, and a permanent skip would leave this device
+// unregistered with no way back.
+const PUSH_STATE_TTL_MS = 60 * 60 * 1000;
 let lastSyncedPushState = null;
+let lastSyncedAt = 0;
+let pushSyncQueue = Promise.resolve();
 
 /**
  * Report the current hidden feeds to the server. The reader can hide or show
  * a feed at any time, so the device refreshes its record after each sync.
  */
-export async function syncPushHiddenFeeds() {
+export function syncPushHiddenFeeds() {
+  // Two overlapping runs could post out of order and leave the older profile
+  // on the server, so each run waits for the previous one and reads its inputs
+  // only then.
+  const run = pushSyncQueue.then(reportPushState, reportPushState);
+  pushSyncQueue = run.catch(() => {});
+  return run;
+}
+
+async function reportPushState() {
   const registration = await currentRegistration();
   const subscription = await registration?.pushManager?.getSubscription?.();
   if (!subscription) {
@@ -289,14 +314,21 @@ export async function syncPushHiddenFeeds() {
   try {
     const hidden = await hiddenFeedIds();
     const profile = await pushProfile();
-    const state = JSON.stringify({ hidden, profile });
-    if (state === lastSyncedPushState) return "subscribed";
-    await postJson(SUBSCRIBE_PATH, {
-      ...subscription.toJSON(),
-      hiddenFeedIds: hidden,
+    const state = JSON.stringify({
+      endpoint: subscription.endpoint,
+      keys: subscription.toJSON().keys,
+      hidden,
       profile,
     });
+    if (
+      state === lastSyncedPushState &&
+      Date.now() - lastSyncedAt < PUSH_STATE_TTL_MS
+    ) {
+      return "subscribed";
+    }
+    await postJson(SUBSCRIBE_PATH, subscriptionBody(subscription, hidden, profile));
     lastSyncedPushState = state;
+    lastSyncedAt = Date.now();
     return "subscribed";
   } catch (error) {
     reportError(error, "notifications.push");

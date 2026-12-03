@@ -139,11 +139,17 @@ export async function saveSubscription(
   userId,
   subscription,
   hiddenFeedIds = [],
-  profile = null,
+  profile,
 ) {
   const key = await subscriptionKey(userId, subscription.endpoint);
   const existing = await listSubscriptions(env, userId);
   const replaces = existing.some((item) => item.endpoint === subscription.endpoint);
+  // `undefined` means the device could not build a profile this time; keep
+  // whatever the last successful write stored instead of clearing it.
+  const storedProfile =
+    profile === undefined
+      ? existing.find((item) => item.endpoint === subscription.endpoint)?.profile ?? null
+      : normalizeProfile(profile);
 
   if (!replaces && existing.length >= MAX_SUBSCRIPTIONS) {
     const byAge = [...existing].sort(
@@ -162,7 +168,7 @@ export async function saveSubscription(
     JSON.stringify({
       ...subscription,
       hiddenFeedIds: normalizeHiddenFeedIds(hiddenFeedIds),
-      profile: normalizeProfile(profile),
+      profile: storedProfile,
       savedAt: Date.now(),
     }),
   );

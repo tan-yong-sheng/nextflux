@@ -186,7 +186,7 @@ export default {
     title: "For You",
     summary_one: "{{count}} article picked for you",
     summary_other: "{{count}} articles picked for you",
-    summaryWithoutSignal: "No picks right now - read a few articles and they will follow.",
+    summaryWithoutSignal: "Still learning what you read - newest unread first for now.",
     oftenRead: "often read",
     muteAuthor: "Mute author {{name}}",
     unmuteAuthor: "Unmute author {{name}}",

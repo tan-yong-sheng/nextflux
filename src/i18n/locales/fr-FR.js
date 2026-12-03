@@ -187,7 +187,7 @@ export default {
     title: "Pour vous",
     summary_one: "{{count}} article sélectionné pour vous",
     summary_other: "{{count}} articles sélectionnés pour vous",
-    summaryWithoutSignal: "Aucune suggestion pour le moment - lisez quelques articles et elles suivront.",
+    summaryWithoutSignal: "Découverte de vos lectures en cours - non lus les plus récents d'abord.",
     oftenRead: "souvent lu",
     muteAuthor: "Masquer l'auteur {{name}}",
     unmuteAuthor: "Réafficher l'auteur {{name}}",

@@ -32,8 +32,15 @@ test("resetting sync progress clears the completion markers it owns", () => {
     (key) => `account:${key}`,
   );
   repository.setHistorySyncComplete();
-  repository.setSyncBootstrap({ startedAt: "2026-09-29T12:00:00Z", done: true });
+  repository.setSyncBootstrap({
+    startedAt: "2026-09-29T12:00:00Z",
+    entries: {},
+    done: true,
+  });
   values.set("account:unrelated", "kept");
+  // The fixture has to be a state the reader would actually accept, or the
+  // post-reset assertion cannot tell a removed marker from an invalid one.
+  assert.notEqual(repository.getSyncBootstrap(), null);
 
   repository.resetSyncProgress();
 

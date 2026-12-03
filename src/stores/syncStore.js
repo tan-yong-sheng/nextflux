@@ -274,8 +274,9 @@ export function forceSync() {
   // fresh pass instead of joining a run that cannot see the new state.
   const pending = inFlight;
   if (!pending) return sync();
-  return pending.then(
-    () => sync(),
-    () => sync(),
-  );
+  // Logout aborts the run it was waiting on and closes the database; starting a
+  // fresh sync then would read with the old session, so an aborted run ends here.
+  const signal = controller?.signal;
+  const rerun = () => (signal?.aborted ? Promise.resolve() : sync());
+  return pending.then(rerun, rerun);
 }

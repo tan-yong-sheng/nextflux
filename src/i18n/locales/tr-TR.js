@@ -186,7 +186,7 @@ export default {
   forYou: {
     title: "Senin için",
     summary: "Senin için {{count}} makale seçildi",
-    summaryWithoutSignal: "Şu an öneri yok - birkaç makale okuyun, öneriler gelir.",
+    summaryWithoutSignal: "Okuma alışkanlıklarınız öğreniliyor - şimdilik en yeni okunmamışlar önce.",
     oftenRead: "sık okunan",
     muteAuthor: "{{name}} adlı yazarı sessize al",
     unmuteAuthor: "{{name}} adlı yazarı sessizden çıkar",

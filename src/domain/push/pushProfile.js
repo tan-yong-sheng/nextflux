@@ -8,22 +8,30 @@ import { buildSignals } from "@/domain/personalization/personalization.js";
 
 const MAX_MUTES = 100;
 const MAX_TOPICS = 40;
+// The worker drops any term longer than this, so a term that would be dropped
+// must not spend one of the capped slots and push a valid term out of the list.
+const MAX_TERM_CHARS = 200;
 
 // Mutes are capped, so the cap has to keep the newest ones: sorting by key
 // would drop a mute the reader set a minute ago because of its spelling.
 const newestRefs = (rows, kind) =>
   rows
-    .filter((row) => row.kind === kind && row.ref)
+    .filter(
+      (row) =>
+        row.kind === kind &&
+        typeof row.ref === "string" &&
+        row.ref.trim().length > 0 &&
+        row.ref.length <= MAX_TERM_CHARS,
+    )
     .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
     .map((row) => String(row.ref));
 
 export async function buildPushProfile() {
-  // Only starred and read articles feed the topic counts, and both are
-  // indexed: loading the whole table here would read every unread body too.
-  const [suppressions, starred, read] = await Promise.all([
+  // Only starred titles feed the topic counts, and that subset is indexed:
+  // loading the whole table here would read every unread body too.
+  const [suppressions, starred] = await Promise.all([
     db.suppressions.toArray(),
     db.articles.where("starred").equals(1).toArray(),
-    db.articles.where("status").equals("read").toArray(),
   ]);
 
   const mutedAuthors = newestRefs(suppressions, "author");
@@ -31,7 +39,7 @@ export async function buildPushProfile() {
 
   const seen = new Set();
   const history = [];
-  for (const article of [...starred, ...read]) {
+  for (const article of starred) {
     if (seen.has(article.id)) continue;
     seen.add(article.id);
     history.push(article);
