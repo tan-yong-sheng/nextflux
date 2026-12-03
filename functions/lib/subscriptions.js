@@ -140,27 +140,15 @@ export async function saveSubscription(
   subscription,
   hiddenFeedIds = [],
   profile,
-  updatedAt,
 ) {
   const key = await subscriptionKey(userId, subscription.endpoint);
   const existing = await listSubscriptions(env, userId);
-  const previous = existing.find((item) => item.endpoint === subscription.endpoint);
-  const replaces = Boolean(previous);
-  // Two tabs (or a retried request) can deliver their writes out of order. A
-  // device stamps every write, so an older payload that arrives late is
-  // dropped instead of replacing the newer one.
-  if (
-    Number.isFinite(updatedAt) &&
-    Number.isFinite(previous?.updatedAt) &&
-    updatedAt < previous.updatedAt
-  ) {
-    return false;
-  }
+  const replaces = existing.some((item) => item.endpoint === subscription.endpoint);
   // `undefined` means the device could not build a profile this time; keep
   // whatever the last successful write stored instead of clearing it.
   const storedProfile =
     profile === undefined
-      ? previous?.profile ?? null
+      ? existing.find((item) => item.endpoint === subscription.endpoint)?.profile ?? null
       : normalizeProfile(profile);
 
   if (!replaces && existing.length >= MAX_SUBSCRIPTIONS) {
@@ -182,10 +170,8 @@ export async function saveSubscription(
       hiddenFeedIds: normalizeHiddenFeedIds(hiddenFeedIds),
       profile: storedProfile,
       savedAt: Date.now(),
-      updatedAt: Number.isFinite(updatedAt) ? updatedAt : Date.now(),
     }),
   );
-  return true;
 }
 
 export async function deleteSubscription(env, userId, endpoint) {
